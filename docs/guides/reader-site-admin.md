@@ -26,10 +26,10 @@ Every article shows its tags as small chips at the bottom of the article page. A
 
 ### What happens to reader input
 
-1. Comments, letters, likes, newsletter subscribers, activity and ebook requests are stored in the Sheet.
-2. In Newsroom, press **Collect reader input** to pull them in.
-3. Moderate in Social Manager (tabs **Users**, **Comments**, **Mailbox**). A reply only reaches the reader after the next Publish.
-4. In Newsroom, press **Publish to both sites**. This sends your moderation decisions back and rebuilds the emag and the Newsstand.
+1. The online emag and Newsstand take no reader input for now. Comments, letters, likes, subscriptions and ebook requests there are off until the new online backend is in place.
+2. On localhost, readers' comments and letters go straight into the database.
+3. Moderate in Social Manager (tabs **Users**, **Comments**, **Letters**).
+4. In Newsroom, press **Push to sites** to rebuild the emag and the Newsstand.
 
 On localhost, comments and letters also appear directly in the Editorial Desk (see below).
 
@@ -52,7 +52,7 @@ The desk has a left menu grouped like this:
 - Newsroom: **Writing Desk**, **Series**, **Pages**
 - Periodicals: **Column Studio**
 - Distribution: **Newsletter**
-- Audience: **Comments**, **Mailbox**, **Sheet Data**
+- Audience: **Comments**, **Mailbox**, **Reader data**
 - Insights: **Analytics**
 - Taxonomy & People: **Authors**, **Categories**, **Tags**, **Users** (admin only)
 
@@ -109,9 +109,9 @@ Publications are handled on the public **Newsstand** page while signed in as an 
 3. Type in the reply box and press **Send Reply**. Replies are signed Voice Express Editorial.
 4. **Close Thread** ends the conversation. Use **Mailbox** with the back arrow to return to the list.
 
-### Look at Sheet data
+### Look at reader data
 
-**Sheet Data** shows what was pulled from the Sheet. It is read only. Tabs: **Subscribers**, **Messages**, **Activity**, **Newsstand Accounts**, **Annotations**. Use **Refresh** to reload the page view. New data appears here after the developer's Sheet pull has run.
+**Reader data** shows stored reader data. It is read only. Tabs: **Subscribers**, **Messages**, **Activity**, **Newsstand Accounts**, **Annotations**. Use **Refresh** to reload the page view.
 
 ### Manage user accounts (admin only)
 
@@ -135,8 +135,7 @@ Do not write passwords in shared notes or messages.
 
 - The first load can take up to 20 seconds while the page prepares. Wait for the LOADING VOICE EXPRESS screen to go away. This is normal.
 - A blank page: wait the full 20 seconds, then reload. Try a different browser tab. If it stays blank, tell the developer.
-- Content looks old, or a change is missing on the reader-facing sites: run **Publish to both sites** in Newsroom. Publish rebuilds the emag and the Newsstand, and a reply or moderation decision only reaches readers after it.
-- New comments or letters from readers are not showing: run **Collect reader input** in Newsroom first, then check Social Manager.
+- Content looks old, or a change is missing on the reader-facing sites: run **Push to sites** in Newsroom. Publish rebuilds the emag and the Newsstand, and a reply or moderation decision only reaches readers after it.
 - A comment you approved does not show for readers: it needs the next Publish.
 - The desk says "Staff access required": you are signed in with a reader account, or not signed in. Sign out and sign in with a staff account.
 - No Users section: only admins see it.

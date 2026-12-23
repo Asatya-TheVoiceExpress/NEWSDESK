@@ -447,12 +447,15 @@ def config_fingerprint():
     return _CONFIG_FP['hash']
 
 
+_FONT_DIR = os.path.join(BASE, 'static', 'fonts', 'vendor')
 _RENDERER_PATHS = [os.path.join(BASE, n) for n in (
     'make_article_print.py',
     'make_magazine.py',
     'make_newsletter_broadsheet.py',
     'make_column_booklet.py',
-)]
+    'dtp_engine.py',
+    os.path.join('ve', 'fonts.py'),
+)] + sorted(os.path.join(_FONT_DIR, f) for f in (os.listdir(_FONT_DIR) if os.path.isdir(_FONT_DIR) else []))
 _RENDERER_FP = {'mtimes': None, 'hash': ''}
 
 
@@ -496,8 +499,13 @@ def artifact_status(db, kind, source_ref, ext, sig=None, static_root=None):
            'publication_id': None, 'project_id': None}
     if not os.path.exists(path):
         return out
-    row = db.execute('SELECT id, metadata FROM publications WHERE filename=?',
-                     [filename]).fetchone()
+    # sibling names
+    stem = os.path.splitext(filename)[0]
+    row = None
+    for cand in [filename] + [f'{stem}.{e}' for e in ('pdf', 'html', 'epub') if f'{stem}.{e}' != filename]:
+        row = db.execute('SELECT id, metadata FROM publications WHERE filename=?', [cand]).fetchone()
+        if row:
+            break
     if not row:
         return out
     out['publication_id'] = row['id']
@@ -506,8 +514,12 @@ def artifact_status(db, kind, source_ref, ext, sig=None, static_root=None):
     except (json.JSONDecodeError, TypeError):
         meta = {}
     out['project_id'] = meta.get('dtp_project_id')
-    if sig is not None and meta.get('build_sig') != build_sig(sig):
-        return out
+    if sig is not None:
+        sigs = meta.get('build_sigs')
+        # per-rendering sig; none = stale
+        have = sigs.get(ext) if isinstance(sigs, dict) else None
+        if have != build_sig(sig):
+            return out
     built_at = meta.get('built_at')
     if out['project_id'] and built_at:
         try:

@@ -1,3 +1,4 @@
+import { ask } from './ui.js';
 import { api } from './api.js';
 import { showMenu } from './menus.js';
 
@@ -13,12 +14,12 @@ export function initPalette(editor, ctx) {
     const tools = document.createElement('div');
     tools.className = 'de-palette-tools';
     tools.innerHTML = `<button class="de-mini" id="de-pick-files">Add files</button>
-      <button class="de-mini" id="de-mount-folder">Mount folder…</button>`;
+      <button class="de-mini" id="de-mount-folder">Add folder…</button>`;
     pane.appendChild(tools);
 
     const drop = document.createElement('div');
     drop.className = 'de-dropzone';
-    drop.textContent = 'Drop images here to stage them';
+    drop.textContent = 'Drop images';
     pane.appendChild(drop);
 
     mounts.forEach((m, mi) => {
@@ -85,7 +86,7 @@ export function initPalette(editor, ctx) {
     inp.onchange = () => addFiles(inp.files); inp.click();
   }
   async function mountFolder() {
-    const path = prompt('Absolute folder path on this machine (its images stay referenced, not copied):');
+    const path = await ask('Folder path');
     if (!path) return;
     if (!mounts.includes(path)) mounts.push(path);
     await persistMounts();

@@ -13,6 +13,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(BASE))
 import ve.db as _ve_db
 import ve.paths as _ve_paths
+from ve import desk_kit
 
 
 def _load_config():
@@ -226,8 +227,8 @@ def set_letter_public(lid):
     try:
         cols = {r[1] for r in db.execute('PRAGMA table_info(letters)')}
         if 'is_public' not in cols:
-            return jsonify({'error': 'letters.is_public missing -- run '
-                                     'python site_data_get.py once to migrate'}), 400
+            return jsonify({'error': 'letters.is_public missing -- restart '
+                                     'the Desk Editor to migrate'}), 400
         if not db.execute('SELECT 1 FROM letters WHERE id=?', [lid]).fetchone():
             return jsonify({'error': 'Not found'}), 404
         db.execute('UPDATE letters SET is_public=? WHERE id=?', [want, lid])
@@ -275,72 +276,49 @@ def reopen_letter(lid):
 
 @app.route('/')
 def index():
-    return render_template_string(INDEX_HTML)
+    return render_template_string(INDEX_HTML, kit_css=desk_kit.KIT_CSS, theme_js=desk_kit.THEME_JS,
+                                  kit_js=desk_kit.toast_js(),
+                                  topbar=desk_kit.topbar('social_manager', 'Social Manager',
+                                                         '<nav class="kit-tabs" id="tabs"></nav>',
+                                                         '<div id="notifBox"></div>'))
 
 
 INDEX_HTML = r'''<!doctype html><html><head><meta charset="utf-8">
 <title>Social Manager</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{--line:#000;--dim:#555;--bg:#fff;--fg:#000;--panel:#f2f2f2}
-*{box-sizing:border-box}
-body{margin:0;font:13px/1.45 Verdana,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--fg)}
-a{color:inherit}
-h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:bold;margin:0}
-header{display:flex;align-items:center;gap:1rem;padding:.5rem 1rem;border-bottom:2px solid var(--line);background:var(--panel)}
-header h1{font-size:1.05rem}
-nav{display:flex;gap:.3rem}
-nav button{border:1px solid var(--line);background:#fff;padding:.3rem .8rem;cursor:pointer;font:inherit;border-radius:0}
-nav button.is-on{background:#000;color:#fff}
-#notifBox{margin-left:auto;border:1px solid var(--line);padding:.25rem .6rem;font-size:.76rem;background:#fff;cursor:default}
-#notifBox b{cursor:pointer;text-decoration:underline}
-#notifBox b.zero{color:var(--dim);text-decoration:none;cursor:default}
-main{display:grid;grid-template-columns:340px 1px 1fr;height:calc(100vh - 46px)}
-.divider{background:var(--line)}
-.list{overflow:auto;padding:.6rem}
-.edit{overflow:auto;padding:1rem 1.4rem}
-.mi{border:1px solid var(--line);padding:.4rem .5rem;margin-bottom:.35rem;cursor:pointer;background:#fff}
-.mi:hover{background:#f6f6f6}
-.mi.is-active{background:var(--panel);font-weight:bold}
-.hint{color:var(--dim);font-size:.76rem}
-.field{margin-bottom:.7rem}
-.field label{display:block;font-size:.72rem;color:var(--dim);margin-bottom:.2rem;text-transform:uppercase;letter-spacing:.02em}
-input,select,textarea{width:100%;padding:.4rem .5rem;border:1px solid var(--line);font:inherit;background:#fff;color:#000;border-radius:0}
+<script>{{ theme_js|safe }}</script>
+<style>{{ kit_css|safe }}
+#notifBox{display:flex;gap:.8rem;font-family:var(--fm);font-size:.85em}
+#notifBox b{cursor:pointer;font-weight:400;text-decoration:underline}
+#notifBox b.zero{color:var(--g500);text-decoration:none;cursor:default}
+main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 48px)}
+.list{overflow:auto;padding:.6rem;border-right:var(--rule)}
+.edit{overflow:auto;padding:1.2rem 1.6rem;max-width:56rem}
+.mi{border-bottom:var(--rt);padding:.5rem .4rem;cursor:pointer}
+.mi:hover{background:var(--g100)}
+.mi.is-active{box-shadow:inset 0 0 0 1px var(--ink)}
+.field{margin-bottom:.4rem}
 textarea{min-height:80px;resize:vertical}
-.wysiwyg{min-height:110px;border:1px solid var(--line);padding:.5rem}
+.wysiwyg{min-height:110px;border:1px solid var(--g300);padding:.5rem;font-family:var(--fb);font-size:1.05rem}
+.wysiwyg:focus{border-color:var(--ink);outline:none}
 .row{display:flex;gap:.6rem}
 .row>*{flex:1}
-.mini{border:1px solid var(--line);background:#fff;padding:.35rem .8rem;cursor:pointer;font-size:.82rem;border-radius:0}
-.mini.primary{background:#000;color:#fff}
-.badge{display:inline-block;font-size:.68rem;padding:.05rem .4rem;border:1px solid var(--line);background:#eee;color:#333}
-.msg{border:1px solid var(--line);padding:.6rem;margin-bottom:.5rem}
-.msg.admin{background:#f0f4fa}
-.tb{display:flex;gap:.4rem;margin-bottom:.8rem;flex-wrap:wrap}
-@media(prefers-color-scheme:dark){
- :root{--line:#ccc;--dim:#aaa;--bg:#111;--fg:#eee;--panel:#1e1e1e}
- nav button,input,select,textarea,.mini,.mi,.wysiwyg,#notifBox{background:#161616;color:#eee;border-color:#ccc}
- .mi.is-active{background:#242424}
- nav button.is-on,.mini.primary{background:#eee;color:#111}
- .msg.admin{background:#182236}
-}
-.nrlink{margin-left:auto;border:1px solid var(--line);padding:.3rem .7rem;text-decoration:none;color:inherit;font-size:.78rem;background:#fff}
-.nrlink:hover{background:#000;color:#fff}
-@media(prefers-color-scheme:dark){.nrlink{background:#161616;color:#eee}.nrlink:hover{background:#eee;color:#111}}
+.badge{display:inline-block;font-family:var(--fm);font-size:.8em;padding:0 .35rem;border:var(--rt);color:var(--g700)}
+.msg{border:var(--rt);padding:.6rem .8rem;margin-bottom:.5rem;font-family:var(--fb);font-size:1.05rem}
+.msg.admin{background:var(--g100)}
+.msg .hint{font-family:var(--ui);font-size:.8rem}
+.tb{display:flex;gap:.4rem;margin:.8rem 0;flex-wrap:wrap;align-items:center}
+.list>.primary{width:100%;justify-content:center;margin-bottom:.6rem}
 </style></head>
-<body>
-<header>
-  <h1>SOCIAL MANAGER</h1>
-  <a href="http://localhost:8790" target="_blank" class="nrlink" title="Collect reader data, publish to both sites, analytics">▤ Newsroom</a>
-  <nav id="tabs"></nav>
-  <div id="notifBox">loading...</div>
-</header>
+<body class="desk">
+{{ topbar|safe }}
 <main>
   <div class="list" id="list"></div>
-  <div class="divider"></div>
   <div class="edit" id="edit"></div>
 </main>
 <script>
-const TABS = ['Users','Comments','Mailbox'];
+{{ kit_js|safe }}
+const TABS = ['Users','Comments','Letters'];
 let active = 'Users';
 const $list = document.getElementById('list');
 const $edit = document.getElementById('edit');
@@ -353,11 +331,11 @@ const j = (url, opts) => fetch(url, Object.assign({headers:{'Content-Type':'appl
 async function refreshNotifications(){
   try{
     const n = await j('/api/notifications');
-    $notifBox.innerHTML = `<b class="${n.pending_comments?'':'zero'}" id="nComments">${n.pending_comments} pending comment${n.pending_comments===1?'':'s'}</b>` +
-      ` &nbsp;|&nbsp; <b class="${n.open_letters?'':'zero'}" id="nLetters">${n.open_letters} open letter${n.open_letters===1?'':'s'}</b>`;
+    $notifBox.innerHTML = `<b class="${n.pending_comments?'':'zero'}" id="nComments">${n.pending_comments} pending</b>` +
+      `<b class="${n.open_letters?'':'zero'}" id="nLetters">${n.open_letters} open letters</b>`;
     document.getElementById('nComments').onclick = () => { active='Comments'; renderTabs(); render(); };
-    document.getElementById('nLetters').onclick = () => { active='Mailbox'; renderTabs(); render(); };
-  } catch(e) { $notifBox.textContent = 'notifications unavailable'; }
+    document.getElementById('nLetters').onclick = () => { active='Letters'; renderTabs(); render(); };
+  } catch(e) { $notifBox.textContent = ''; }
 }
 refreshNotifications();
 setInterval(refreshNotifications, 30000);
@@ -387,13 +365,13 @@ const Users = {
   },
   drawList(){
     $list.innerHTML='';
-    const add = document.createElement('button'); add.className='mini primary'; add.style.width='100%'; add.style.marginBottom='.6rem';
-    add.textContent='+ New user'; add.onclick=()=>{this.cur=null; this.drawForm(null);};
+    const add = document.createElement('button'); add.className='primary';
+    add.textContent='New user'; add.onclick=()=>{this.cur=null; this.drawForm(null);};
     $list.appendChild(add);
     this.items.forEach(u=>{
       const row=document.createElement('div'); row.className='mi'+(this.cur&&this.cur.id===u.id?' is-active':'');
       row.innerHTML = `<b>${esc(u.username)}</b> <span class="badge">${esc(u.role)}</span><br>
-        <span class="hint">${esc(u.author_name||'')} ${u.last_login?('· last login '+esc(u.last_login).slice(0,16)):''}</span>`;
+        <span class="hint">${esc(u.author_name||'')} ${u.last_login?('· '+esc(u.last_login).slice(0,10)):''}</span>`;
       row.onclick=()=>{this.cur=u; this.drawList(); this.drawForm(u);};
       $list.appendChild(row);
     });
@@ -425,21 +403,21 @@ const Users = {
         if(isNew) await j('/api/users', {method:'POST', body: JSON.stringify(state)});
         else await j(`/api/users/${u.id}`, {method:'PUT', body: JSON.stringify(state)});
         await this.init();
-      }catch(e){ saveBtn.textContent='Failed: '+e.message; setTimeout(()=>saveBtn.textContent=isNew?'Create user':'Save',1600); }
+      }catch(e){ saveBtn.textContent=isNew?'Create user':'Save'; toast('Not saved: '+e.message); }
     });
     btnRow.appendChild(saveBtn);
     if(!isNew){
-      const pwBtn = mini('Set new password', '', async ()=>{
-        const pw = prompt('New password (min 6 chars)'); if(!pw) return;
-        try{ await j(`/api/users/${u.id}/password`, {method:'PUT', body: JSON.stringify({password:pw})}); pwBtn.textContent='Password set'; setTimeout(()=>pwBtn.textContent='Set new password',1400);}
-        catch(e){ alert(e.message); }
+      const pw = document.createElement('input'); pw.type='password'; pw.placeholder='New password'; pw.style.maxWidth='14rem';
+      const pwBtn = mini('Set password', '', async ()=>{
+        if(!pw.value) { pw.focus(); return; }
+        try{ await j(`/api/users/${u.id}/password`, {method:'PUT', body: JSON.stringify({password:pw.value})}); pw.value=''; toast('Password set'); }
+        catch(e){ toast(e.message); }
       });
-      const delBtn = mini('Delete user', '', async ()=>{
-        if(!confirm(`Delete user "${u.username}"?`)) return;
-        await j(`/api/users/${u.id}`, {method:'DELETE'});
-        await this.init();
+      const delBtn = twoStep(mini('Delete user', '', ()=>{}), async ()=>{
+        try{ await j(`/api/users/${u.id}`, {method:'DELETE'}); toast(`Deleted ${u.username}`); await this.init(); }
+        catch(e){ toast(e.message); }
       });
-      btnRow.append(pwBtn, delBtn);
+      btnRow.append(pw, pwBtn, delBtn);
     }
     $edit.appendChild(btnRow);
   }
@@ -450,17 +428,17 @@ const Comments = {
   async init(){
     this.items = await j('/api/comments?status='+this.status);
     this.drawList();
-    $edit.innerHTML = '<div class="hint">Select a comment to moderate.</div>';
+    $edit.innerHTML = '';
   },
   drawList(){
     $list.innerHTML='';
     const filt = document.createElement('div'); filt.className='tb';
     ['pending','approved','rejected','all'].forEach(s=>{
-      const b=mini(s, this.status===s?'primary':'', async ()=>{ this.status=s; this.items=await j('/api/comments?status='+s); this.drawList(); });
+      const b=mini(s[0].toUpperCase()+s.slice(1), this.status===s?'is-on':'ghost', async ()=>{ this.status=s; this.items=await j('/api/comments?status='+s); this.drawList(); });
       filt.appendChild(b);
     });
     $list.appendChild(filt);
-    if(!this.items.length) $list.appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:'No comments.'}));
+    if(!this.items.length) $list.appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:'None'}));
     this.items.forEach(c=>{
       const row=document.createElement('div'); row.className='mi';
       row.innerHTML = `<b>${esc(c.display_name)}</b> <span class="badge">${esc(c.status)}</span><br>
@@ -475,13 +453,13 @@ const Comments = {
     const h=document.createElement('h3'); h.textContent=c.display_name; h.style.marginTop='0';
     const sub=document.createElement('div'); sub.className='hint'; sub.style.marginBottom='.8rem';
     sub.textContent = `on "${c.article_title}" · ${(c.created_at||'').slice(0,16)} · ${c.ip_address||''}`;
-    const body=document.createElement('div'); body.style.cssText='border:1px solid var(--line);padding:.8rem;margin-bottom:.8rem;white-space:pre-wrap';
+    const body=document.createElement('div'); body.className='msg'; body.style.whiteSpace='pre-wrap';
     body.textContent=c.content;
     $edit.append(h, sub, body);
     const row=document.createElement('div'); row.className='tb';
     if(c.status!=='approved') row.appendChild(mini('Approve','primary', async ()=>{ await j(`/api/comments/${c.id}`,{method:'PUT',body:JSON.stringify({status:'approved'})}); this.init(); refreshNotifications(); }));
     if(c.status!=='rejected') row.appendChild(mini('Reject','', async ()=>{ await j(`/api/comments/${c.id}`,{method:'PUT',body:JSON.stringify({status:'rejected'})}); this.init(); refreshNotifications(); }));
-    row.appendChild(mini('Delete','', async ()=>{ if(!confirm('Delete this comment?'))return; await j(`/api/comments/${c.id}`,{method:'DELETE'}); this.init(); refreshNotifications(); }));
+    row.appendChild(twoStep(mini('Delete','',()=>{}), async ()=>{ await j(`/api/comments/${c.id}`,{method:'DELETE'}); toast('Comment deleted'); this.init(); refreshNotifications(); }));
     $edit.appendChild(row);
   }
 };
@@ -492,13 +470,13 @@ const Mailbox = {
     this.items = await j('/api/letters?status='+this.status);
     this.cur=null;
     this.drawList();
-    $edit.innerHTML = '<div class="hint">Select a letter thread.</div>';
+    $edit.innerHTML = '';
   },
   drawList(){
     $list.innerHTML='';
     const filt = document.createElement('div'); filt.className='tb';
     ['all','open','replied','closed'].forEach(s=>{
-      const b=mini(s, this.status===s?'primary':'', async ()=>{ this.status=s; this.items=await j('/api/letters?status='+s); this.drawList(); });
+      const b=mini(s[0].toUpperCase()+s.slice(1), this.status===s?'is-on':'ghost', async ()=>{ this.status=s; this.items=await j('/api/letters?status='+s); this.drawList(); });
       filt.appendChild(b);
     });
     $list.appendChild(filt);
@@ -527,32 +505,35 @@ const Mailbox = {
     const replyWrap=document.createElement('div'); replyWrap.className='field'; replyWrap.style.marginTop='.6rem';
     replyWrap.innerHTML='<label>Reply</label>';
     const wtb=document.createElement('div'); wtb.className='tb'; wtb.style.marginBottom='.3rem';
-    [['Bold','bold'],['Italic','italic'],['Link','createLink']].forEach(([label,cmd])=>{
-      wtb.appendChild(mini(label,'', ()=>{
-        if(cmd==='createLink'){ const url=prompt('URL'); if(url) document.execCommand('createLink', false, url); }
-        else document.execCommand(cmd);
-      }));
-    });
     const canvas=document.createElement('div'); canvas.className='wysiwyg'; canvas.contentEditable='true';
-    replyWrap.append(wtb, canvas);
+    const link=linkField(canvas);
+    [['Bold','bold'],['Italic','italic'],['Link','createLink']].forEach(([label,cmd])=>{
+      const b=mini(label,'', ()=>{
+        if(cmd==='createLink') link.open();
+        else document.execCommand(cmd);
+      });
+      b.onmousedown=e=>e.preventDefault();
+      wtb.appendChild(b);
+    });
+    replyWrap.append(wtb, link.row, canvas);
     $edit.appendChild(replyWrap);
     const row=document.createElement('div'); row.className='tb';
     row.appendChild(mini('Send reply','primary', async ()=>{
       if(!canvas.innerHTML.trim()) return;
       await j(`/api/letters/${l.id}/reply`, {method:'POST', body: JSON.stringify({content: canvas.innerHTML})});
+      toast('Reply saved. Readers see it after the next push from Newsroom.');
       const full=await j('/api/letters/'+l.id); this.drawEdit(full); this.init(); refreshNotifications();
     }));
     if(l.status!=='closed') row.appendChild(mini('Close thread','', async ()=>{ await j(`/api/letters/${l.id}/close`,{method:'POST'}); this.init(); refreshNotifications(); }));
     else row.appendChild(mini('Reopen','', async ()=>{ await j(`/api/letters/${l.id}/reopen`,{method:'POST'}); this.init(); }));
     const pub = !!l.is_public;
-    row.appendChild(mini(pub?'Public ✓ — unpublish':'Publish on the letters page', pub?'primary':'', async ()=>{
-      const r = await j(`/api/letters/${l.id}/public`, {method:'POST', body: JSON.stringify({is_public: !pub})});
-      if(r && r.error){ alert(r.error); return; }
+    row.appendChild(mini(pub?'Remove from letters page':'Show on letters page', '', async ()=>{
+      let r; try{ r = await j(`/api/letters/${l.id}/public`, {method:'POST', body: JSON.stringify({is_public: !pub})}); }
+      catch(e){ toast(e.message); return; }
+      if(r && r.error){ toast(r.error); return; }
       const full=await j('/api/letters/'+l.id); this.drawEdit(full);
     }));
     $edit.appendChild(row);
-    $edit.appendChild(Object.assign(document.createElement('p'),{className:'hint',
-      textContent:'A reply reaches the reader only after a publish — run it from the Newsroom (localhost:8790).'}));
   }
 };
 
@@ -573,7 +554,7 @@ function field(label, get, set, opts={}){
   }
   w.appendChild(i); return w;
 }
-function mini(label, cls, fn){ const b=document.createElement('button'); b.className='mini '+cls; b.textContent=label; b.onclick=fn; return b; }
+function mini(label, cls, fn){ const b=document.createElement('button'); b.className=cls||''; b.textContent=label; b.onclick=fn; return b; }
 
 renderTabs(); render();
 </script>
@@ -581,6 +562,6 @@ renderTabs(); render();
 
 
 if __name__ == '__main__':
-    port = CFG.get('port', 8788)
+    port = desk_kit.port_for('social_manager', CFG.get('port', 8788))
     print(f'Social Manager -> http://localhost:{port}')
     app.run(host='127.0.0.1', port=port, debug=False, use_reloader=False, threaded=True)

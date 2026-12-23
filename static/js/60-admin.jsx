@@ -185,7 +185,7 @@ function AdminPanel({setView,go,currentUser}){
             ['Newsroom',[['articles','Writing Desk'],['series','Series'],['pages','Pages']]],
             ['Periodicals',[['columns','Column Studio']]],
             ['Distribution',[['newsletter','Newsletter']]],
-            ['Audience',[['comments','Comments'],['mailbox','Mailbox'],['sheet-data','Sheet Data']]],
+            ['Audience',[['comments','Comments'],['mailbox','Mailbox'],['sheet-data','Reader data']]],
             ['Insights',[['analytics','Analytics']]],
             ['Taxonomy & People',[['authors','Authors'],['categories','Categories'],['tags','Tags'],...(currentUser?.role==='admin'?[['users','Users']]:[])]],
           ].map(([grp,items])=>(
@@ -893,7 +893,10 @@ function App(){
       case 'about':       return <AboutPage setView={nav}/>;
       case 'submissions': return <SubmissionsPage setView={nav}/>;
       case 'ebook':       return hasCap('server_render')?<EbookPage toast={showToast}/>:<PublicEbookRequestPage toast={showToast}/>;
-      case 'letters':    return hasCap('accounts')?<LettersPage currentUser={currentUser} toast={showToast}/>:<PublicLettersPage toast={showToast}/>;
+      case 'letters':    return <LettersPostbox {...props} currentUser={currentUser}/>;
+      case 'photo-stories':
+      case 'photo-essays': return <PhotoStoriesPage {...props}/>;
+      case 'poetry':     return <PoetryPage {...props}/>;
       case 'columns':    return <ColumnsPage {...props}/>;
       default:
         if(view.indexOf('col:')===0)return <ColumnPage slug={view.slice(4)} setView={nav}

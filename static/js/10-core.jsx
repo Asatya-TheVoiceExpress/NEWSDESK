@@ -114,6 +114,7 @@ function BackToTop(){
 const NAV_GROUPS_STATIC=[
   {id:'home',l:'Home'},
   {id:'columns',l:'Columns'},
+  {id:'photo-stories',l:'Photo stories'},
   {id:'discover',l:'Discover',items:[
     {id:'timeline',l:'Timeline'},{id:'map',l:'Map'},
     {id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},{id:'newsletter',l:'Newsletter'},
@@ -263,7 +264,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
     const items=[
       {id:'home',l:'Home'},
       ...safe(sections).map(s=>({id:s.slug,l:s.name})),
-      {id:'columns',l:'Columns'},{id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},
+      {id:'columns',l:'Columns'},{id:'photo-stories',l:'Photo stories'},{id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},
       {id:'timeline',l:'Timeline'},{id:'map',l:'Map'},
       {id:'newsletter',l:'Newsletter'},{id:'letters',l:'Letters'},
       {id:'ebook',l:'Create Ebook'},

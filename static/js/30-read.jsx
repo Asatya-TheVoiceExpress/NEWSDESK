@@ -519,8 +519,8 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
     const root=contentRef.current; if(!root)return;
     root.querySelectorAll('.ve-dropcap').forEach(p=>p.classList.remove('ve-dropcap'));
     const first=root.querySelector('p');
-    if(first && first.textContent.trim().length>1) first.classList.add('ve-dropcap');
-  },[content]);
+    if(art?.section_slug!=='poetry' && first && first.textContent.trim().length>1) first.classList.add('ve-dropcap');
+  },[content,art?.section_slug]);
 
   useEffect(()=>{
     if(!readMode)return;
@@ -680,7 +680,7 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
           </div>
         )}
 
-        <div className="art-content dropcap" ref={contentRef} onMouseUp={handleSelect} onTouchEnd={handleSelect}
+        <div className={art.section_slug==='poetry'?'art-content is-poetry':'art-content dropcap'} ref={contentRef} onMouseUp={handleSelect} onTouchEnd={handleSelect}
           dangerouslySetInnerHTML={{__html:content}}/>
 
         {linkPrev&&(

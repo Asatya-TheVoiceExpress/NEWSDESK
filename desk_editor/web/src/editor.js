@@ -1,3 +1,4 @@
+import { ask, keepSelection } from './ui.js';
 import { hydrate, cleanHTML, makeBlock, decorateGrid, emptyCell } from './blocks.js';
 
 export class Editor {
@@ -104,8 +105,10 @@ export class Editor {
     this.changed();
   }
   exec(cmd) { document.execCommand(cmd, false, null); this.changed(); }
-  makeLink() {
-    const url = prompt('Link URL', 'https://');
+  async makeLink() {
+    const back = keepSelection();
+    const url = await ask('Link URL', 'https://');
+    back(); this.canvas.focus(); back();
     if (url) document.execCommand('createLink', false, url);
     this.changed();
   }
@@ -118,7 +121,7 @@ export class Editor {
     this.changed();
   }
   insertCitationRef(n) { this.insertHTMLAtCaret(`<sup data-cite="${n}">[${n}]</sup>`); }
-  // After citation `removed` (1-based) is deleted: drop its markers, shift later ones down.
+  // renumber cites after delete
   renumberCitations(removed) {
     this.canvas.querySelectorAll('sup[data-cite]').forEach(s => {
       const n = parseInt(s.dataset.cite, 10);
@@ -188,7 +191,7 @@ export class Editor {
     this._restore(this.present);
   }
   _restore(html) {
-    // keep the caret near where it was instead of jumping to the end
+    // keep caret
     const blocks = [...this.canvas.children];
     const at = Math.max(0, blocks.indexOf(this.activeBlock()));
     this.canvas.innerHTML = html; hydrate(this.canvas);
@@ -285,7 +288,7 @@ export class Editor {
         const before = this._caretP();
         setTimeout(() => {
           const after = this._caretP();
-          if (after && after !== before && after.hasAttribute('data-text-role')) {
+          if (after && after !== before && after.hasAttribute('data-text-role') && after.getAttribute('data-text-role') !== 'verse') {
             after.removeAttribute('data-text-role');
             this.changed();
           }

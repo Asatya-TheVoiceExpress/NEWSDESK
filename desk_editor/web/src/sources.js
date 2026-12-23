@@ -1,3 +1,4 @@
+import { ask } from './ui.js';
 import { api } from './api.js';
 
 export function initSources(editor, ctx) {
@@ -16,7 +17,7 @@ export function initSources(editor, ctx) {
     pane.appendChild(tools);
     tools.querySelector('#de-add-src').onclick = () => addSource({ kind: 'text', title: 'Source', body: '' });
     tools.querySelector('#de-add-url').onclick = async () => {
-      const url = prompt('Source URL'); if (!url) return;
+      const url = await ask('Source URL', 'https://'); if (!url) return;
       addSource({ kind: 'url', title: url.replace(/^https?:\/\//, '').slice(0, 40), url, body: '' });
     };
 

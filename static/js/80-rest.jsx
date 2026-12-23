@@ -513,7 +513,7 @@ function AdminSheetMirrors({toast}){
 
   return(
     <div>
-      <div className="sec-lbl"><span>Sheet Data — Newsstand / static-build Google Sheet</span></div>
+      <div className="sec-lbl"><span>Reader data</span></div>
       <div style={{display:'flex',gap:'.32rem',marginBottom:'.7rem',flexWrap:'wrap'}}>
         {TABS.map(([k,l])=>(
           <button key={k} className={`btn-s${sub===k?' on':''}`} onClick={()=>setSub(k)}>{l}</button>
@@ -521,7 +521,7 @@ function AdminSheetMirrors({toast}){
         <button className="btn-s" style={{marginLeft:'auto'}} onClick={()=>load()}>↻ Refresh</button>
       </div>
       <div style={{fontFamily:'var(--fm)',fontSize:'.58rem',color:'var(--g500)',marginBottom:'1.35rem'}}>
-        Read-only. Run <code>python site_data_get.py</code> to pull fresh data out of the Sheet into these tables.
+        Read-only.
       </div>
       {loading&&<div className="loading">Loading</div>}
       {!loading&&!rows.length&&<div className="empty"><div className="empty-title">Nothing here yet</div></div>}
@@ -836,7 +836,7 @@ function PublicEbookRequestPage({toast}){
         <h1>Request Submitted</h1>
         <div style={{padding:'1.2rem',border:'var(--rt)',background:'var(--g100)',fontFamily:'var(--fb)',fontSize:'.95rem',lineHeight:1.6}}>
           Thanks — your collection <strong>“{title}”</strong> ({selected.length} article{selected.length!==1?'s':''}) has been submitted.
-          This static build can't generate the file instantly: once the next batch of requests is pulled from the Sheet, your ePub will
+          This static build can't generate the file instantly: once the next batch of requests is collected, your ePub will
           be built and will appear in the <strong>Newsstand</strong>. Check back soon.
         </div>
         <button className="btn-o" style={{marginTop:'1rem'}} onClick={()=>{setSent(false);setSelected([]);setTitle('My Voice Express Collection');setCreator('');setDescription('');}}>

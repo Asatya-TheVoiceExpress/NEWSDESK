@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 import ve.db as _ve_db
 import ve.paths as _ve_paths
 import ve.tags as _ve_tags
+from ve import fonts as _ve_fonts
 
 DB_PATH = _ve_paths.db_path(env=('DTP_DB_PATH', 'DB_PATH'))
 STATIC_ROOT = _ve_paths.static_root()
@@ -164,10 +165,15 @@ _STATIC_IMG_SRC_RE = re.compile(r'(/static/_dtp_cache/[^\s"\'<>)]+|/static/[^\s"
 
 _PRINT_EMBED_MAX_EDGE = 2400
 _PRINT_EMBED_MIN_BYTES = 600_000
+_SCREEN_EMBED_MAX_EDGE = 1600
+_SCREEN_EMBED_MIN_BYTES = 250_000
+_embed_mode = {'screen': False}
 
 
 def _downscale_for_print(raw, ext):
-    if len(raw) < _PRINT_EMBED_MIN_BYTES:
+    screen = _embed_mode['screen']
+    max_edge = _SCREEN_EMBED_MAX_EDGE if screen else _PRINT_EMBED_MAX_EDGE
+    if len(raw) < (_SCREEN_EMBED_MIN_BYTES if screen else _PRINT_EMBED_MIN_BYTES):
         return raw, ext
     try:
         from PIL import Image
@@ -177,15 +183,15 @@ def _downscale_for_print(raw, ext):
     except Exception:
         return raw, ext
     w, h = im.size
-    if max(w, h) > _PRINT_EMBED_MAX_EDGE:
-        k = _PRINT_EMBED_MAX_EDGE / float(max(w, h))
+    if max(w, h) > max_edge:
+        k = max_edge / float(max(w, h))
         im = im.resize((max(1, int(w * k)), max(1, int(h * k))), Image.LANCZOS)
     buf = io.BytesIO()
     if im.mode in ('RGBA', 'LA', 'P'):
         im.convert('RGBA').save(buf, 'PNG', optimize=True)
         new_ext = 'png'
     else:
-        im.convert('RGB').save(buf, 'JPEG', quality=82, optimize=True, progressive=True)
+        im.convert('RGB').save(buf, 'JPEG', quality=78 if screen else 82, optimize=True, progressive=True)
         new_ext = 'jpeg'
     out = buf.getvalue()
     return (out, new_ext) if len(out) < len(raw) else (raw, ext)
@@ -197,7 +203,8 @@ def _embed_static_images(html):
 
     def repl(m):
         rel = m.group(1)
-        cached = _render_embed_cache.get(rel)
+        key = (rel, _embed_mode['screen'])
+        cached = _render_embed_cache.get(key)
         if cached is not None:
             return cached
         fp = os.path.join(STATIC_ROOT, rel[len('/static/'):].replace('/', os.sep))
@@ -212,7 +219,7 @@ def _embed_static_images(html):
                 out = f'data:image/{ext};base64,' + base64.b64encode(raw).decode()
             except Exception:
                 out = rel
-        _render_embed_cache[rel] = out
+        _render_embed_cache[key] = out
         return out
 
     return _STATIC_IMG_SRC_RE.sub(repl, html)
@@ -1178,11 +1185,12 @@ def render_html(layout, title=None, kind=None):
     head = [f'<meta charset="utf-8">']
     if title:
         head.append(f'<title>{mm._h(title)}</title>')
-    if kind == 'magazine':
-        head.append('<link rel="preconnect" href="https://fonts.googleapis.com">')
-        head.append('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>')
-        head.append(f'<link href="{_MAGAZINE_FONTS_URL}" rel="stylesheet">')
-    return f'<!doctype html><html><head>{"".join(head)}</head><body>{layout_to_html(layout, editable=False)}</body></html>'
+    _embed_mode['screen'] = True
+    try:
+        body = layout_to_html(layout, editable=False)
+    finally:
+        _embed_mode['screen'] = False
+    return _ve_fonts.localize(f'<!doctype html><html><head>{"".join(head)}</head><body>{body}</body></html>', link=True)
 
 
 def render_pdf(layout):
@@ -1205,6 +1213,7 @@ def render_pdf(layout):
             f'<body>{layout_to_html(layout, editable=False)}'
             f'<style>@page{{margin:0}}\n{per_page_rules}</style>'
             f'</body></html>')
+    html = _ve_fonts.localize(html)
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -1217,9 +1226,17 @@ def render_pdf(layout):
                 b = p.chromium.launch(headless=True)
             pg = b.new_page()
             try:
-                pg.set_content(html, wait_until='load', timeout=30000)
+                pg.set_content(html, wait_until='load', timeout=120000)
             except Exception:
                 pass
+            # wait fonts
+            try:
+                pg.evaluate('''async () => {
+                    await Promise.all([...document.fonts].map(f => f.load().catch(() => null)));
+                    await document.fonts.ready;
+                }''')
+            except Exception as _fe:
+                print(f'[dtp_engine] font preload: {_fe}')
             pg.set_default_timeout(300000)
             pdf = pg.pdf(prefer_css_page_size=True, print_background=True,
                          margin={'top': '0mm', 'right': '0mm', 'bottom': '0mm', 'left': '0mm'})
@@ -2171,6 +2188,23 @@ def _blocks(html_str: str, static_root: str, credit: str = '') -> list:
                             'cost': sum(_bs_pcost(len(i)) for i in grp) + 1, 'kind': 'list',
                             'n_items': len(grp)})
                 n_seen += len(grp)
+        elif name == 'p' and el.get('data-text-role') == 'verse':
+            lines = [re.sub(r'\s+', ' ', BeautifulSoup(part, 'html.parser').get_text(' ', strip=True))
+                     for part in re.split(r'<br\s*/?>', el.decode_contents(), flags=re.I)]
+            lines = [ln for ln in lines if ln]
+            group, cost = [], 1
+            for ln in lines + [None]:
+                c = _bs_pcost(len(ln), BS_CPL) - 1 if ln is not None else 0
+                if ln is None or (group and cost + c > _BS_MAX_ITEM_COST):
+                    if group:
+                        out.append({'html': '<p data-role="verse" class="bs-verse">'
+                                    + '<br>'.join(_esc(g) for g in group) + '</p>',
+                                    'cost': cost, 'kind': 'text', 'role': 'verse',
+                                    'chars': sum(len(g) for g in group)})
+                    group, cost = [], 1
+                    if ln is None:
+                        break
+                group.append(ln); cost += c
         elif name in ('p', 'div'):
             t = _bs_t(el)
             if t and not _BS_BIO_RE.search(t):
@@ -2452,8 +2486,8 @@ def _bs_egg(i: int, words=None) -> str:
     else:
         text = _EGG_LETTERS[i % len(_EGG_LETTERS)]
         size = '.72em'
-    return (f'<span class="bs-egg" aria-hidden="true" style="font-family:\'Segoe Script\','
-            f'\'Brush Script MT\',cursive;font-size:{size};opacity:.34;color:var(--accent);'
+    return (f'<span class="bs-egg" aria-hidden="true" style="font-family:\'Cormorant Garamond\','
+            f'serif;font-style:italic;font-size:{size};opacity:.34;color:var(--accent);'
             f'transform:rotate({rot}deg);display:inline-block;vertical-align:middle;'
             f'white-space:nowrap">{_esc(text)}</span>')
 
@@ -2667,7 +2701,7 @@ _BS_DOC = r'''<!doctype html><html lang="en"><head><meta charset="utf-8">
 *{box-sizing:border-box}
 .photo-credit{display:block;font-style:normal;opacity:.72;margin-top:.2em}
 @page{size:420mm 297mm;margin:11mm 12mm}
-html,body{margin:0;background:transparent;font-family:"Georgia","Times New Roman",serif;color:var(--ink)}
+html,body{margin:0;background:transparent;font-family:"EB Garamond","Georgia",serif;color:var(--ink)}
 .bs-sheet{position:relative;width:100%;max-width:396mm;margin:0 auto;padding:0 0 28mm 0;
   background-color:var(--paper);
   background-image:
@@ -2820,6 +2854,7 @@ html,body{margin:0;background:transparent;font-family:"Georgia","Times New Roman
 .bs-col p{margin:0;font-size:.72rem;line-height:1.28;text-indent:1.05em;orphans:2;widows:2;
   text-align:justify;hyphens:auto}
 .bs-col p[data-role="lede"]{text-indent:0;font-size:.77rem;line-height:1.26}
+.bs-col p.bs-verse,.bs-lead-body p.bs-verse,.bs-mod-body p.bs-verse{text-indent:0!important;text-align:left!important;hyphens:none;margin:0 0 .55em;break-inside:avoid}
 .bs-col.bs-span-1 p{font-size:.68rem;line-height:1.24}
 .bs-col.bs-span-1 .bs-hl{font-size:.92rem}
 .bs-col.bs-span-3 p,.bs-col.bs-span-4 p{font-size:.78rem;line-height:1.34}
@@ -3935,6 +3970,8 @@ _ART_CONTENT_CSS = r'''
 .art-divider{text-align:center;font-family:var(--ac-fh);font-size:1.1rem;color:var(--ac-g300);margin:2rem 0;letter-spacing:.4em}
 .art-content p[data-text-role="dateline"]{font-family:var(--ac-fm);font-size:.66rem;letter-spacing:.07em;
   text-transform:uppercase;color:var(--ac-g600)}
+.art-content p[data-text-role="verse"]{text-indent:0!important;text-align:left;hyphens:none;
+  margin:0 0 1.2em;break-inside:avoid}
 .art-content p[data-text-role="note"],.art-content .intro-note,.art-content .italic-note{font-style:italic;
   color:var(--ac-g700);border-left:var(--ac-rt);padding-left:.9rem;margin:1.4em 0}
 .art-content .article-deck{font-family:var(--ac-fb);font-size:1.15rem;font-style:italic;color:var(--ac-g700);
@@ -4034,6 +4071,10 @@ _ART_FONT_CSS = None
 def _art_content_font_css():
     global _ART_FONT_CSS
     if _ART_FONT_CSS is not None:
+        return _ART_FONT_CSS
+    if _ve_fonts.available():
+        _ART_FONT_CSS = _ve_fonts.face_css(['EB Garamond', 'Playfair Display', 'Courier Prime'],
+                                           _ve_fonts._BASE | _ve_fonts._DEVA)
         return _ART_FONT_CSS
     import base64
     rules = []
@@ -5018,6 +5059,10 @@ def publish_project(pid, title=None, output='pdf', pub_type_override=None, sig=N
             meta_d['tags'] = final_tags
         if sig is not None:
             meta_d['build_sig'] = _lib.build_sig(sig) if _lib and hasattr(_lib, 'build_sig') else sig
+            # per-rendering sigs
+            sigs = dict(_row_meta.get('build_sigs') or {}) if isinstance(_row_meta.get('build_sigs'), dict) else {}
+            sigs[ext] = meta_d['build_sig']
+            meta_d['build_sigs'] = sigs
         if proj.get('source_ref') is not None:
             meta_d['kind'] = proj['kind']
             meta_d['source_ref'] = proj['source_ref']

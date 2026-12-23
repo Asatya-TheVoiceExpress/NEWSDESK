@@ -16,6 +16,7 @@ import ve.db as _ve_db
 import ve.paths as _ve_paths
 import ve.tags as _ve_tags
 import ve.repo as _ve_repo
+from ve import desk_kit
 
 
 def _load_config():
@@ -319,94 +320,67 @@ def serve_upload(p):
 
 @app.route('/')
 def index():
-    return render_template_string(INDEX_HTML)
+    return render_template_string(INDEX_HTML, kit_css=desk_kit.KIT_CSS, theme_js=desk_kit.THEME_JS,
+                                  kit_js=desk_kit.toast_js(),
+                                  topbar=desk_kit.topbar('columnroom', 'Columnroom',
+                                                         '<select id="colSel" title="Column"></select><button id="newColBtn">New column</button>',
+                                                         '<span class="data" id="statusLine"></span>'))
 
 
 INDEX_HTML = r'''<!doctype html><html><head><meta charset="utf-8">
 <title>Columnroom</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{--line:#000;--dim:#555;--bg:#fff;--fg:#000;--vlink:#0000ee;--panel:#f2f2f2}
-*{box-sizing:border-box}
-body{margin:0;font:13px/1.45 Verdana,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--fg)}
-h1,h2,h3,h4{font-family:Georgia,'Times New Roman',serif;font-weight:bold;margin:0}
-a{color:var(--vlink)}
-header{display:flex;align-items:center;gap:1rem;padding:.5rem 1rem;border-bottom:2px solid var(--line);background:var(--panel)}
-header h1{font-size:1.05rem}
-select#colSel{max-width:300px;font:inherit}
-main{display:grid;grid-template-columns:250px 1px 1fr;height:calc(100vh - 46px)}
-.divider{background:var(--line)}
-.list{overflow:auto;padding:.6rem}
-.edit{overflow:auto;padding:.9rem 1.2rem}
-table{border-collapse:collapse;width:100%}
-table.grid td,table.grid th{border:1px solid var(--line);padding:.25rem .4rem;text-align:left;font-size:.78rem}
-table.grid th{background:var(--panel)}
-.mi{border:1px solid var(--line);padding:.4rem .5rem;margin-bottom:.3rem;cursor:pointer;background:#fff}
-.mi:hover{background:var(--panel)}
-.bulk{border:1px solid var(--line);padding:.5rem;margin-bottom:.6rem;background:var(--panel)}
-.mi.is-active{background:var(--panel);font-weight:bold}
-.hint{color:var(--dim);font-size:.76rem}
-.field{margin-bottom:.6rem}
-.field label{display:block;font-size:.72rem;color:var(--dim);margin-bottom:.15rem;text-transform:uppercase;letter-spacing:.02em}
-input,select,textarea{width:100%;padding:.35rem .4rem;border:1px solid var(--line);font:inherit;background:#fff;color:#000;border-radius:0}
+<script>{{ theme_js|safe }}</script>
+<style>{{ kit_css|safe }}
+select#colSel{max-width:300px;width:auto}
+main{display:grid;grid-template-columns:270px 1fr;height:calc(100vh - 48px)}
+.list{overflow:auto;padding:.6rem;border-right:var(--rule)}
+.edit{overflow:auto;padding:1.1rem 1.5rem;max-width:60rem}
+table.grid td,table.grid th{border:var(--rt);padding:.25rem .4rem;font-size:.9em}
+.mi{border-bottom:var(--rt);padding:.5rem .4rem;cursor:pointer}
+.mi:hover{background:var(--g100)}
+.mi.is-active{box-shadow:inset 0 0 0 1px var(--ink)}
+.mi .d{font-family:var(--fm);font-size:.85em;color:var(--g600)}
+.bulk{border:var(--rt);padding:.6rem;margin-bottom:.6rem}
+.field{margin-bottom:.3rem}
 textarea{min-height:90px;resize:vertical}
-.wysiwyg{min-height:160px;border:1px solid var(--line);padding:.5rem}
+.wysiwyg{min-height:160px;border:1px solid var(--g300);padding:.6rem;font-family:var(--fb);font-size:1.05rem}
+.wysiwyg:focus{border-color:var(--ink);outline:none}
 .row{display:flex;gap:.6rem}
 .row>*{flex:1}
-button,.btn{border:1px solid var(--line);background:#fff;padding:.3rem .7rem;cursor:pointer;font:inherit;border-radius:0}
-button:hover{background:var(--panel)}
-button.primary{background:#000;color:#fff}
-button.primary:hover{background:#222}
-.tb{display:flex;gap:.4rem;margin-top:.6rem;flex-wrap:wrap}
-.panel{border:1px dashed var(--line);padding:.5rem;margin-bottom:.5rem}
+.tb{display:flex;gap:.4rem;margin-top:.7rem;flex-wrap:wrap;align-items:center}
+.list .tb:first-child{margin-top:0}
+.list .kit-tabs button{padding:0 .55rem}
+.list button.wide{width:100%;justify-content:center}
+.panel{border:var(--rt);padding:.6rem;margin-bottom:.5rem}
 img.thumb{max-width:110px;display:block;margin-bottom:.3rem}
-fieldset{border:1px solid var(--line);margin:0 0 .8rem}
-legend{font-size:.72rem;color:var(--dim);text-transform:uppercase;padding:0 .3rem}
-details{border:1px solid var(--line);margin-bottom:.7rem}
-details>summary{cursor:pointer;padding:.4rem .5rem;background:var(--panel);font-weight:bold;list-style:none}
+fieldset{border:var(--rt);margin:0 0 .8rem}
+legend{color:var(--g600);padding:0 .3rem}
+details{border:var(--rt);margin-bottom:.7rem}
+details>summary{cursor:pointer;padding:.45rem .6rem;list-style:none}
 details>summary::-webkit-details-marker{display:none}
-details>summary:before{content:"+ ";}
-details[open]>summary:before{content:"- ";}
-details>.body{padding:.6rem}
-.status-ok{color:#0a5;font-weight:bold}
-.status-bad{color:#c00;font-weight:bold}
-.status-ended{color:var(--dim);font-weight:bold}
+details>summary:before{content:"▸ ";color:var(--g500)}
+details[open]>summary:before{content:"▾ "}
+details>.body{padding:.6rem;border-top:var(--rt)}
+.status-ok{color:var(--ok)}
+.status-bad{color:var(--bad)}
+.status-ended{color:var(--g600)}
 .timeline{display:flex;flex-wrap:wrap;gap:2px;margin:.4rem 0}
-.tl-cell{width:22px;height:22px;border:1px solid var(--line);font-size:.6rem;display:flex;align-items:center;justify-content:center}
-.tl-cell.done{background:#cfead9}
-.tl-cell.missing{background:#f6cfcf}
-.tl-cell.future{background:#fff;color:#bbb}
-@media(prefers-color-scheme:dark){
- :root{--line:#ccc;--dim:#aaa;--bg:#111;--fg:#eee;--panel:#1e1e1e}
- select,input,textarea,button,.mi,.wysiwyg,details>summary{background:#161616;color:#eee;border-color:#ccc}
- .mi:hover{background:#2a2a2a;color:#eee}
- .mi.is-active{background:#242424}
- .mi.is-active:hover{background:#303030}
- button.primary{background:#eee;color:#111}
- button.primary:hover{background:#ccc}
- table.grid th{background:#1e1e1e}
- .tl-cell.done{background:#173a24}
- .tl-cell.missing{background:#3a1717}
-}
-.nrlink{margin-left:auto;border:1px solid var(--line);padding:.3rem .7rem;text-decoration:none;color:inherit;font-size:.78rem;background:#fff}
-.nrlink:hover{background:#000;color:#fff}
-@media(prefers-color-scheme:dark){.nrlink{background:#161616;color:#eee}.nrlink:hover{background:#eee;color:#111}}
+.tl-cell{width:22px;height:22px;border:var(--rt);font-family:var(--fm);font-size:.6rem;display:flex;align-items:center;justify-content:center}
+.tl-cell.done{background:var(--ok-bg);border-color:var(--ok)}
+.tl-cell.missing{background:var(--bad-bg);border-color:var(--bad)}
+.tl-cell.future{color:var(--g400)}
+.check{display:flex;align-items:center;gap:.4rem;margin:.6rem 0 .4rem;color:var(--ink)}
+.check input{width:auto;min-height:0}
 </style></head>
-<body>
-<header>
-  <h1>COLUMNROOM</h1>
-  <a href="http://localhost:8790" target="_blank" class="nrlink" title="Collect reader data, publish to both sites, analytics">▤ Newsroom</a>
-  <select id="colSel"></select>
-  <button id="newColBtn">+ New column</button>
-  <span style="flex:1"></span>
-  <span class="hint" id="statusLine"></span>
-</header>
+<body class="desk">
+{{ topbar|safe }}
 <main>
   <div class="list" id="list"></div>
-  <div class="divider"></div>
   <div class="edit" id="edit"></div>
 </main>
 <script>
+{{ kit_js|safe }}
 const $list = document.getElementById('list');
 const $edit = document.getElementById('edit');
 const $colSel = document.getElementById('colSel');
@@ -522,10 +496,9 @@ function refreshSelect(){
   if(curColumn) $colSel.value = curColumn.id;
 }
 async function createColumnFlow(){
-  const title = prompt('New column title'); if(!title) return;
-  const r = await j('/api/columns', {method:'POST', body: JSON.stringify({title})});
+  const r = await j('/api/columns', {method:'POST', body: JSON.stringify({title:'Untitled column'})});
   columns = await j('/api/columns');
-  curColumn = columns.find(c=>c.id===r.id); curEntry=null;
+  curColumn = columns.find(c=>c.id===r.id); curEntry=null; activeView='settings';
   refreshSelect(); await loadEntries(); render();
 }
 async function loadEntries(){
@@ -536,42 +509,40 @@ function render(){
   if(curColumn){
     const anchor = customAnchor(curColumn, entries);
     const done = entries.some(e=>periodKey(curColumn, e.entry_date, anchor) === periodKey(curColumn, new Date().toISOString().slice(0,10), anchor));
-    $statusLine.innerHTML = curColumn.ended_at ? `<span class="status-ended">RUN ENDED ${esc((curColumn.ended_at||'').slice(0,10))}</span>`
-      : (done ? '<span class="status-ok">current period: done</span>' : '<span class="status-bad">current period: missing</span>');
+    $statusLine.innerHTML = curColumn.ended_at ? `<span class="status-ended">Ended ${esc((curColumn.ended_at||'').slice(0,10))}</span>`
+      : (done ? '<span class="status-ok">This period: filed</span>' : '<span class="status-bad">This period: due</span>');
   } else { $statusLine.textContent=''; }
 }
 function drawList(){
   $list.innerHTML='';
-  if(!curColumn){ $list.innerHTML='<div class="hint">No columns yet -- create one above.</div>'; return; }
+  if(!curColumn){ $list.innerHTML='<div class="hint">No columns</div>'; return; }
 
-  const tabs = document.createElement('div'); tabs.className='tb'; tabs.style.marginBottom='.6rem';
-  ['entries','timeline','template','settings'].forEach(v=>{
-    tabs.appendChild(mkbtn(v, activeView===v?'primary':'', ()=>{ activeView=v; render(); }));
+  const tabs = document.createElement('div'); tabs.className='tb kit-tabs'; tabs.style.marginBottom='.6rem';
+  [['entries','Entries'],['timeline','Timeline'],['template','Template'],['settings','Settings']].forEach(([v,l])=>{
+    tabs.appendChild(mkbtn(l, activeView===v?'is-on':'', ()=>{ activeView=v; render(); }));
   });
   $list.appendChild(tabs);
 
-  if(activeView !== 'entries'){ $list.appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:'Entry list hidden on this tab.'})); return; }
+  if(activeView !== 'entries') return;
 
-  const add = mkbtn('+ New entry','primary', async ()=>{
-    const useTpl = confirm('Start from this column\'s saved template?');
+  const newEntry = async (useTpl)=>{
     const r = await j(`/api/columns/${curColumn.id}/entries`, {method:'POST', body: JSON.stringify({title:'Untitled', entry_date:new Date().toISOString().slice(0,10), use_template: useTpl})});
     await loadEntries();
     curEntry = entries.find(e=>e.id===r.id);
     drawList(); drawEdit();
-  });
-  add.style.width='100%'; add.style.marginBottom='.6rem';
-  $list.appendChild(add);
-  const bulkBtn = mkbtn('Tag all entries','', ()=>{ bulkOpen=!bulkOpen; drawList(); });
-  bulkBtn.style.cssText='width:100%;margin-bottom:.6rem';
-  $list.appendChild(bulkBtn);
+  };
+  const acts=document.createElement('div'); acts.className='tb'; acts.style.marginBottom='.6rem';
+  acts.append(mkbtn('New entry','primary',()=>newEntry(false)), mkbtn('From template','',()=>newEntry(true)),
+              mkbtn(bulkOpen?'Close tagging':'Tag all','ghost', ()=>{ bulkOpen=!bulkOpen; drawList(); }));
+  $list.appendChild(acts);
   if(bulkOpen) $list.appendChild(bulkPanel());
   entries.forEach(en=>{
     const row=document.createElement('div'); row.className='mi'+(curEntry&&curEntry.id===en.id?' is-active':'');
-    row.innerHTML = `<b>${esc(en.entry_date)} -- ${esc(en.title)}</b><br><span class="hint">${esc(en.status)} - ${esc(en.layout)}</span>`;
+    row.innerHTML = `<div class="d">${esc(en.entry_date)} · ${esc(en.status)} · ${esc(en.layout)}</div><b>${esc(en.title)}</b>`;
     row.onclick=async ()=>{ curEntry = await j('/api/entries/'+en.id); drawList(); drawEdit(); };
     $list.appendChild(row);
   });
-  if(!entries.length) $list.appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:'No entries yet.'}));
+  if(!entries.length) $list.appendChild(Object.assign(document.createElement('div'),{className:'hint',textContent:'No entries'}));
 }
 let bulkOpen = false;
 function bulkPanel(){
@@ -591,7 +562,7 @@ function bulkPanel(){
   sel.onchange=()=>{ if(sel.value){ picked.push(+sel.value); draw(); } };
   draw();
   const lab=document.createElement('div'); lab.className='hint'; lab.style.marginBottom='.3rem';
-  lab.textContent=`Add these tags to all ${entries.length} entries in this column.`;
+  lab.textContent=`Tags for all ${entries.length} entries`;
   const tb=document.createElement('div'); tb.className='tb';
   const apply=mkbtn('Apply','primary', async ()=>{
     if(!picked.length){ msg.textContent='Pick at least one tag.'; return; }
@@ -611,7 +582,7 @@ function bulkPanel(){
 }
 function drawEdit(){
   $edit.innerHTML='';
-  if(!curColumn){ $edit.innerHTML='<div class="hint">Create a column to get started.</div>'; return; }
+  if(!curColumn){ $edit.innerHTML=''; return; }
   if(activeView === 'timeline') return drawTimeline();
   if(activeView === 'template') return drawTemplate();
   if(activeView === 'settings') return drawSettings();
@@ -622,7 +593,7 @@ function drawTimeline(){
   const cells = buildTimeline(curColumn, entries);
   const h=document.createElement('h3'); h.textContent = `Timeline -- ${curColumn.title}`;
   const hint=document.createElement('div'); hint.className='hint'; hint.style.margin='.3rem 0 .6rem';
-  hint.textContent = `Cadence: ${curColumn.cadence}${curColumn.cadence==='custom'?` (every ${curColumn.period_days} days)`:''}. Green = entry exists for that period, red = missing.`;
+  hint.textContent = `${curColumn.cadence}${curColumn.cadence==='custom'?` · every ${curColumn.period_days} days`:''} · filed / due`;
   const tl = document.createElement('div'); tl.className='timeline';
   cells.forEach(c=>{
     const cell=document.createElement('div'); cell.className='tl-cell '+(c.done?'done':'missing'); cell.title=periodLabel(curColumn,c.key);
@@ -634,9 +605,7 @@ function drawTimeline(){
 
 function drawTemplate(){
   const h=document.createElement('h3'); h.textContent = `Template -- ${curColumn.title}`;
-  const hint=document.createElement('div'); hint.className='hint'; hint.style.margin='.3rem 0 .6rem';
-  hint.textContent = 'Build once: the default layout + panel skeleton (captions/spans) new entries can start from. Choose "start from template" when creating an entry.';
-  $edit.append(h, hint);
+  $edit.append(h);
   const state = {layout:'prose', panels:[]};
   j(`/api/columns/${curColumn.id}/template`).then(tpl=>{
     state.layout = tpl.layout; state.panels = tpl.panels || [];
@@ -665,9 +634,9 @@ function drawTemplate(){
     panelsWrap.append(rows, addPanel); body.appendChild(panelsWrap);
     const tb=document.createElement('div'); tb.className='tb';
     const saveBtn=mkbtn('Save template','primary', async ()=>{
-      saveBtn.textContent='Saving...';
+      saveBtn.textContent='Saving…';
       try{ await j(`/api/columns/${curColumn.id}/template`, {method:'PUT', body: JSON.stringify(state)}); saveBtn.textContent='Saved'; }
-      catch(e){ saveBtn.textContent='Failed: '+e.message; }
+      catch(e){ saveBtn.textContent='Save template'; toast('Not saved: '+e.message); }
       setTimeout(()=>saveBtn.textContent='Save template',1400);
     });
     tb.appendChild(saveBtn); body.appendChild(tb);
@@ -686,24 +655,24 @@ function drawSettings(){
     field('Status', ()=>state.status, v=>state.status=v, {select:['draft','published']}),
   );
   $edit.appendChild(row);
-  const privRow=document.createElement('label'); privRow.className='hint'; privRow.style.display='block'; privRow.style.margin='.4rem 0 .8rem';
-  const privCb=document.createElement('input'); privCb.type='checkbox'; privCb.style.width='auto'; privCb.style.marginRight='.4rem'; privCb.checked=!!state.is_private;
+  const privRow=document.createElement('label'); privRow.className='check';
+  privRow.title='Visible to editors only. Left out of the emag and Newsstand.';
+  const privCb=document.createElement('input'); privCb.type='checkbox'; privCb.checked=!!state.is_private;
   privCb.onchange=()=>state.is_private=privCb.checked?1:0;
-  privRow.append(privCb, 'Private (admin/editor only -- never public, never in the static mirrors)');
+  privRow.append(privCb, 'Private');
   $edit.appendChild(privRow);
   const tb=document.createElement('div'); tb.className='tb';
   const saveBtn=mkbtn('Save','primary', async ()=>{
-    saveBtn.textContent='Saving...';
+    saveBtn.textContent='Saving…';
     try{ await j(`/api/columns/${curColumn.id}`, {method:'PUT', body: JSON.stringify(state)}); columns = await j('/api/columns'); curColumn = columns.find(c=>c.id===curColumn.id); refreshSelect(); saveBtn.textContent='Saved'; render(); }
-    catch(e){ saveBtn.textContent='Failed: '+e.message; }
+    catch(e){ saveBtn.textContent='Save'; toast('Not saved: '+e.message); }
     setTimeout(()=>saveBtn.textContent='Save',1400);
   });
   tb.appendChild(saveBtn);
   if(curColumn.ended_at){
     tb.appendChild(mkbtn('Reopen run','', async ()=>{ await j(`/api/columns/${curColumn.id}/reopen`,{method:'POST'}); columns=await j('/api/columns'); curColumn=columns.find(c=>c.id===curColumn.id); refreshSelect(); render(); }));
   } else {
-    tb.appendChild(mkbtn('End this column\'s run','', async ()=>{
-      if(!confirm(`Mark "${curColumn.title}" as ended? It stays on the site, Columnroom will just flag it as no longer active.`)) return;
+    tb.appendChild(twoStep(mkbtn('End run','', ()=>{}), async ()=>{
       await j(`/api/columns/${curColumn.id}/end`,{method:'POST'}); columns=await j('/api/columns'); curColumn=columns.find(c=>c.id===curColumn.id); refreshSelect(); render();
     }));
   }
@@ -711,7 +680,7 @@ function drawSettings(){
 }
 
 function drawEntryEdit(){
-  if(!curEntry){ $edit.innerHTML='<div class="hint">Select or create an entry.</div>'; return; }
+  if(!curEntry){ $edit.innerHTML='<div class="hint">No entry selected</div>'; return; }
   $edit.innerHTML='';
   const e = curEntry;
   const r1=document.createElement('div'); r1.className='row';
@@ -729,17 +698,20 @@ function drawEntryEdit(){
 
   const bodyWrap=document.createElement('div'); bodyWrap.className='field'; bodyWrap.innerHTML='<label>Body</label>';
   const wtb=document.createElement('div'); wtb.className='tb'; wtb.style.marginTop='0'; wtb.style.marginBottom='.3rem';
+  const canvas=document.createElement('div'); canvas.className='wysiwyg'; canvas.contentEditable='true';
+  const link=linkField(canvas);
   [['Bold','bold'],['Italic','italic'],['Link','createLink'],['Quote','formatBlock:BLOCKQUOTE']].forEach(([label,cmd])=>{
-    wtb.appendChild(mkbtn(label,'', ()=>{
-      if(cmd==='createLink'){ const url=prompt('URL'); if(url) document.execCommand('createLink', false, url); }
+    const b=mkbtn(label,'', ()=>{
+      if(cmd==='createLink') link.open();
       else if(cmd.startsWith('formatBlock')) document.execCommand('formatBlock', false, cmd.split(':')[1]);
       else document.execCommand(cmd);
-    }));
+    });
+    b.onmousedown=ev=>ev.preventDefault();
+    wtb.appendChild(b);
   });
-  const canvas=document.createElement('div'); canvas.className='wysiwyg'; canvas.contentEditable='true';
   canvas.innerHTML = e.body||'';
   canvas.oninput=()=>{ e.body = canvas.innerHTML; };
-  bodyWrap.append(wtb, canvas); $edit.appendChild(bodyWrap);
+  bodyWrap.append(wtb, link.row, canvas); $edit.appendChild(bodyWrap);
 
   const tagWrap=document.createElement('div'); tagWrap.className='field'; tagWrap.innerHTML='<label>Tags</label>';
   e.tag_ids = e.tag_ids || [];
@@ -780,13 +752,12 @@ function drawEntryEdit(){
 
   const tb=document.createElement('div'); tb.className='tb';
   const saveBtn = mkbtn('Save entry','primary', async ()=>{
-    saveBtn.textContent='Saving...';
+    saveBtn.textContent='Saving…';
     try{ await j('/api/entries/'+e.id, {method:'PUT', body: JSON.stringify(e)}); await loadEntries(); drawList(); render(); saveBtn.textContent='Saved'; }
-    catch(err){ saveBtn.textContent='Failed: '+err.message; }
+    catch(err){ saveBtn.textContent='Save entry'; toast('Not saved: '+err.message); }
     setTimeout(()=>saveBtn.textContent='Save entry',1400);
   });
-  const delBtn = mkbtn('Delete entry','', async ()=>{
-    if(!confirm(`Delete entry "${e.title}"?`)) return;
+  const delBtn = twoStep(mkbtn('Delete entry','', ()=>{}), async ()=>{
     await j('/api/entries/'+e.id, {method:'DELETE'});
     curEntry=null; await loadEntries(); render();
   });
@@ -801,6 +772,6 @@ boot();
 
 if __name__ == '__main__':
     ensure_schema()
-    port = CFG.get('port', 8789)
+    port = desk_kit.port_for('columnroom', CFG.get('port', 8789))
     print(f'Columnroom -> http://localhost:{port}')
     app.run(host='127.0.0.1', port=port, debug=False, use_reloader=False, threaded=True)

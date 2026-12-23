@@ -8,14 +8,13 @@ Ordered by priority within each group.
 - `app.py` runs `debug=True` on port 5000. Serve it with gunicorn (already in `requirements.txt`) and turn debug off before any network exposure.
 - The repo tracks `voice_express.db`, which holds account hashes and reader data. Stop tracking it and ship content as an export zip (`ve_export.py`). Purge old copies from history.
 - `deploy.config.json` sets `git_push: true`. That makes weekly maintenance commit the database and media to origin. Turn it off or move to a private repository.
-- Keep `.ve_sheet_secret` out of every clone. Add a startup check that names the missing secret.
 
 ## Reliability
 
-- No automated tests. Add smoke tests for the six apps (start, load the main page, one write) and for the publish chain against a copy of the database with a stubbed Sheet.
+- No automated tests. Add smoke tests for the six apps (start, load the main page, one write) and for the publish chain against a copy of the database.
 - The publish chain takes about 10 minutes when PDFs rebuild. Add per-step progress to Newsroom and a stale-lock check (`.ve_pipeline.lock` stores a PID; verify it is alive).
-- Concurrent use of the desk tools is untested beyond a scripted write test. Ports 8787 and 8788 also collide with another project on some machines; make ports overridable by environment variable in all tools (only Newsroom and dtp are).
-- `dtp.py status` reports fresh for an artifact whose article changed after generation. Gate on modification time instead.
+- Concurrent use of the desk tools is untested beyond a scripted write test. Ports can now be overridden with `VE_PORT_<APP>` (see `ve/desk_kit.py`) in every tool except dtp and app.py.
+- Artifact freshness now includes `dtp_engine.py`, `ve/fonts.py` and the bundled fonts in the renderer fingerprint (it used to ignore the engine). Any engine edit makes every artifact stale; the next maintenance run rebuilds them all.
 
 ## Code
 
@@ -42,3 +41,24 @@ Ordered by priority within each group.
 - Likes and activity rows cannot be joined to content for analysis.
 - Annotations are anonymous, never shown back to the reader, and lost on the office site.
 - Newsletters have no desk tool. They need the Editorial Desk panel.
+- Public reader letters only appear on the Letters page once marked "Show on letters page" in Social Manager. None are marked yet.
+
+## Desk UI
+
+- The desk tools still run as five apps on five ports. The plan (desk-ui skill, section 8) is one app, one port, one login.
+- Desk Editor: block settings are still a tab, not a popover; there is no `+` gutter inserter (Insert ▾ and `/` work); the publish flow is a checklist toast, not the full sheet with scheduling.
+- Layout (dtp) still uses its own dark chrome and has not moved to the shared kit.
+- Editorial Desk admin inside `app.py` still uses the old styles.
+
+## Print and ebooks
+
+- PDFs and HTML artifacts use bundled fonts (`static/fonts/vendor`, `ve/fonts.py`), never Google Fonts at build time, so every office builds identical files. Hindi maps onto every family through unicode-range.
+- EPUB pages are re-serialised as strict XHTML; epubcheck 5.4 passes with no messages. Keep checking new ebook features with epubcheck.
+- One upload is about 108 megapixels. It is downscaled correctly, but uploads that large slow every build; cap image size on upload.
+- Article #134's HTML gazette is about 9 MB (31 photographs at 1600 px). Fine for the site; too big to email.
+
+## Forms
+
+- Photo stories, Letters and Poetry pages are new (`static/js/57-forms.jsx`). Two photo essays (Brijghaat, 101) are drafts and do not show yet.
+- "Letters to the Rapocracy" series has no articles. Letter-form pieces belong in the Letters category to appear on the Letters page.
+- Rhyme grouping is a heuristic (last syllable, plus the word before a refrain such as हैं). Check it as more poems arrive.

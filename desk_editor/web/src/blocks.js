@@ -1,5 +1,5 @@
 export const PROSE_ROLES = ['lede', 'analysis', 'context', 'scene', 'testimony',
-  'resolution', 'note', 'dateline'];
+  'resolution', 'note', 'dateline', 'verse'];
 
 function el(html) {
   const t = document.createElement('template');
@@ -53,6 +53,8 @@ export const BLOCKS = [
     make: () => el('<table class="article-table"><thead><tr><th>Column A</th><th>Column B</th></tr></thead><tbody><tr><td>…</td><td>…</td></tr><tr><td>…</td><td>…</td></tr></tbody></table>') },
   { id: 'intro-note', label: "Editor's note", icon: '*', keywords: 'note aside editorial intro',
     make: () => el('<p class="intro-note">Editor’s note…</p>') },
+  { id: 'stanza', label: 'Stanza', icon: '~', keywords: 'poem poetry verse lines',
+    make: () => el('<p data-text-role="verse">First line<br>Second line</p>') },
   { id: 'divider', label: 'Divider', icon: '--', keywords: 'rule break separator hr',
     make: () => el('<hr class="section-divider">') },
 ];

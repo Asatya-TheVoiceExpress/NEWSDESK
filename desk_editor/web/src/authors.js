@@ -1,3 +1,4 @@
+import { ask } from './ui.js';
 import { api } from './api.js';
 
 const LINK_TYPES = ['other', 'website', 'portfolio', 'twitter', 'instagram', 'linkedin', 'newsletter', 'substack'];
@@ -37,7 +38,7 @@ export async function openAuthorsBoard(onChange) {
   };
 
   function drawEdit() {
-    if (!cur) { editEl.innerHTML = '<div class="de-hint">Select or create an author.</div>'; return; }
+    if (!cur) { editEl.innerHTML = '<div class="de-hint">No author selected</div>'; return; }
     editEl.innerHTML = '';
     editEl.append(fld('Name', 'name'), fld('Role', 'role'), fld('Author type', 'author_type'),
       fld('Bio', 'bio', true), fld('Avatar URL', 'avatar_url'),
@@ -76,7 +77,7 @@ export async function openAuthorsBoard(onChange) {
   }
 
   back.querySelector('#ab-new').onclick = async () => {
-    const name = prompt('Author name'); if (!name) return;
+    const name = await ask('Author name'); if (!name) return;
     const r = await api.authorCreate({ name });
     const a = { id: r.id, name, bio: '', role: 'journalist', author_type: 'reporter', links: [] };
     authors.push(a); cur = a; drawList(); drawEdit(); onChange && onChange();

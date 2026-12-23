@@ -384,7 +384,7 @@ def index():
 
 
 INDEX_HTML = r'''<!doctype html><html><head><meta charset="utf-8">
-<title>DTP</title>
+<title>Layout</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 :root{--line:#555;--dim:#999;--bg:#111;--fg:#eee;--panel:#1c1c1c;--accent:#7aa2ff}
@@ -461,7 +461,7 @@ iframe{border:none;background:#fff}
 <body>
 <header>
   <div class="ribbon-group" style="border-right:none">
-    <h1>DTP</h1>
+    <h1>Layout</h1>
     <select id="projSel"></select>
   </div>
   <div class="ribbon-group">
@@ -664,8 +664,8 @@ async function pickMonth(cb){
   });
 }
 function pickPublication(cb){
-  openModal('The Newsstand shelf', `<input id="pkQ" placeholder="Search the Newsstand..." style="width:100%;margin-bottom:.5rem">
-    <div class="hint" style="margin-bottom:.5rem">★ marks a publication as featured — promoted on the shelf, and never pruned. Reader-built ebooks are deleted 30 days after they are made unless they are featured.</div>
+  openModal('The Newsstand shelf', `<input id="pkQ" placeholder="Search" style="width:100%;margin-bottom:.5rem">
+    <div class="hint" style="margin-bottom:.5rem">★ Featured</div>
     <div id="pkList"></div>`, root=>{
     const list=root.querySelector('#pkList'), q=root.querySelector('#pkQ');
     async function refresh(){
@@ -781,19 +781,19 @@ async function boot(){
     const today = new Date().toISOString().slice(0,10);
     let picked = st.picked || [];
     openModal('New special broadsheet', `
-      <label class="hint">Edition label (prints on the masthead)</label>
+      <label class="hint">Edition label</label>
       <input id="spLabel" placeholder="Special Issue — Floods" value="${esc(st.label||'')}" style="width:100%;margin-bottom:.5rem">
-      <label class="hint">Key (slug — identifies this issue, reused to regenerate it)</label>
+      <label class="hint">Key</label>
       <input id="spKey" placeholder="floods-2026" value="${esc(st.key||'')}" style="width:100%;margin-bottom:.6rem">
       <div style="margin-bottom:.5rem;display:flex;gap:1.2rem">
         <!-- radios opt out of the global input{width:100%} rule explicitly here -->
         <label style="display:inline-flex;align-items:center;gap:.35rem;width:auto">
           <input type="radio" name="spMode" value="content" style="width:auto;margin:0" ${st.mode==='blank'?'':'checked'}> Build from content</label>
         <label style="display:inline-flex;align-items:center;gap:.35rem;width:auto">
-          <input type="radio" name="spMode" value="blank" style="width:auto;margin:0" ${st.mode==='blank'?'checked':''}> Free issue (empty frames)</label>
+          <input type="radio" name="spMode" value="blank" style="width:auto;margin:0" ${st.mode==='blank'?'checked':''}> Empty frames</label>
       </div>
       <div id="spContent" style="border:1px solid #444;padding:.5rem;margin-bottom:.5rem">
-        <label class="hint">Published between (inclusive)</label>
+        <label class="hint">Published between</label>
         <div style="display:flex;gap:.4rem;margin-bottom:.5rem">
           <input id="spFrom" type="date" value="${esc(st.from||today)}" style="flex:1 1 0;min-width:0">
           <input id="spTo" type="date" value="${esc(st.to||today)}" style="flex:1 1 0;min-width:0">
@@ -805,10 +805,8 @@ async function boot(){
         </div>
       </div>
       <div id="spBlank" style="border:1px solid #444;padding:.5rem;margin-bottom:.5rem;display:none">
-        <label class="hint">Pages of empty, threaded column frames</label>
+        <label class="hint">Pages</label>
         <input id="spPages" type="number" min="1" max="24" value="${st.pages||4}" style="width:6rem">
-        <div class="hint" style="margin-top:.35rem">Frames are chained in reading order, so text
-          poured into the first flows through the whole issue.</div>
       </div>
       <button id="spGo" style="width:100%">Create</button>`, root=>{
       const $=s=>root.querySelector(s);
@@ -1910,9 +1908,7 @@ function getSelectionOffsets(container){
 
 function drawRunsToolbar(b, getText, onRunsChanged){
   const wrap=document.createElement('div'); wrap.className='field';
-  wrap.innerHTML='<label>Rich text</label>' +
-    '<div class="hint" style="margin-bottom:.3rem">Select text below, then click a button to format just that ' +
-    'selection. No selection = applies to the whole block. Editing the plain-text field above resets formatting.</div>';
+  wrap.innerHTML='<label>Rich text</label>';
 
   const text = getText();
   if(!b.runs || runsPlainText(b.runs) !== text) b.runs = [{text}];
@@ -2049,8 +2045,7 @@ function drawSemParaEditor(b){
     }
   } else {
     const wrap=document.createElement('div'); wrap.className='field';
-    wrap.innerHTML = `<label>sem.type: ${esc(sem.type||'')}</label><div class="hint">No dedicated editor for this ` +
-      `content type yet -- position/resize/style overrides still apply.</div>`;
+    wrap.innerHTML = `<label>Type: ${esc(sem.type||'')}</label>`;
     $inspectorBody.appendChild(wrap);
   }
 }
@@ -2311,9 +2306,9 @@ function drawInspector(){
   if(b.type==='vector_shape'){
     handled.add('points'); handled.add('svg_path');
     const ptsWrap=document.createElement('div'); ptsWrap.className='field';
-    const curveNote = b.svg_path ? ' -- includes real curve segments (bezier)' : '';
-    ptsWrap.innerHTML = `<label>Points (local mm, 0..w / 0..h) -- ${(b.points||[]).length} placed${curveNote}</label>` +
-      `<div class="hint">Click to place a straight point; click-and-drag a point to pull a curve handle out of it.</div>`;
+    const curveNote = b.svg_path ? ' · curves' : '';
+    ptsWrap.innerHTML = `<label>Points (mm) · ${(b.points||[]).length}${curveNote}</label>`;
+    ptsWrap.title = 'Click to place a point. Drag a point to pull out a curve handle.';
     const drawBtn=document.createElement('button'); drawBtn.type='button';
     drawBtn.textContent = (b.shape==='rect'||b.shape==='ellipse') ? 'Switch to Polygon and draw points…' : 'Redraw points on canvas…';
     drawBtn.onclick=()=>{
@@ -2334,7 +2329,7 @@ function drawInspector(){
     mWrap.innerHTML = `<label>Inherited from master (${esc(b.master_ref)})</label>` +
       (overrideKeys.length
         ? `<div class="hint">Overridden here: ${overrideKeys.map(esc).join(', ')}</div>`
-        : `<div class="hint">No local overrides -- this block still matches its master exactly.</div>`);
+        : `<div class="hint">No overrides</div>`);
     const resetBtn=document.createElement('button'); resetBtn.type='button'; resetBtn.textContent='Reset to master'; resetBtn.style.marginTop='.3rem';
     resetBtn.disabled = overrideKeys.length===0;
     resetBtn.onclick=()=>{ b.overrides = {}; drawInspector(); loadFrame(); };

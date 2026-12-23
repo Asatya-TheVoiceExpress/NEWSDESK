@@ -1,3 +1,4 @@
+import { sure } from './ui.js';
 import { api } from './api.js';
 
 const get = (obj, path, dflt = '') => path.split('.').reduce((o, k) => (o && o[k] != null) ? o[k] : undefined, obj) ?? dflt;
@@ -118,8 +119,9 @@ export async function openConfigBoard() {
   };
   body.appendChild(save);
 
-  back.querySelector('#cf-close').onclick = () => { if (dirty && !confirm('Discard unsaved changes?')) return; back.remove(); };
-  back.onclick = (e) => { if (e.target === back && (!dirty || confirm('Discard unsaved changes?'))) back.remove(); };
+  const tryClose = async () => { if (dirty && !await sure('Discard unsaved changes?', 'Discard')) return; back.remove(); };
+  back.querySelector('#cf-close').onclick = tryClose;
+  back.onclick = (e) => { if (e.target === back) tryClose(); };
 }
 
 export async function openPublishBoard() {

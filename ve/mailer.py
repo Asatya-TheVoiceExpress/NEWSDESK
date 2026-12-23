@@ -1,22 +1,5 @@
-"""Outgoing mail over plain SMTP.
-
-Works with any SMTP account. Settings come from environment variables, or from
-`.ve_smtp.json` in the project root (never committed):
-
-    {
-      "host": "127.0.0.1",          Proton Mail Bridge: 127.0.0.1, port 1025, STARTTLS
-      "port": 1025,                 Hostinger: smtp.hostinger.com, port 465, SSL
-      "security": "starttls",       "ssl" | "starttls" | "none"
-      "username": "voiceexpress@proton.me",
-      "password": "the Bridge or mailbox password",
-      "from_name": "The Voice Express",
-      "from_addr": "voiceexpress@proton.me",
-      "reply_to": "voiceexpress@proton.me"
-    }
-
-Environment overrides: VE_SMTP_HOST, VE_SMTP_PORT, VE_SMTP_SECURITY, VE_SMTP_USER,
-VE_SMTP_PASSWORD, VE_SMTP_FROM, VE_SMTP_FROM_NAME, VE_SMTP_REPLY_TO.
-"""
+"""SMTP. Cfg: .ve_smtp.json (host, port, security ssl|starttls|none, username, password,
+from_name, from_addr, reply_to) or env VE_SMTP_*."""
 import json
 import os
 import smtplib
@@ -63,7 +46,7 @@ def _connect(cfg):
     host, port, sec = cfg['host'], cfg['port'], cfg['security'].lower()
     ctx = ssl.create_default_context()
     if host in ('127.0.0.1', 'localhost'):
-        # Proton Mail Bridge listens locally with a self-signed certificate
+        # Bridge self-signed
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
     if sec == 'ssl':
@@ -77,7 +60,7 @@ def _connect(cfg):
 
 
 def send(to, subject, text, html=None, reply_to=None):
-    """Send one message. Raises on failure so callers can retry later."""
+    """Send 1. Raises on fail."""
     cfg = settings()
     if not (cfg.get('host') and cfg.get('username') and cfg.get('password')):
         raise NotConfigured(f'no SMTP settings: add {CONFIG_FILE} or VE_SMTP_* variables')
@@ -102,7 +85,7 @@ def send(to, subject, text, html=None, reply_to=None):
 
 
 def check():
-    """Log in and log out without sending. Returns (ok, message)."""
+    """Login test -> (ok, msg)."""
     try:
         cfg = settings()
         if not configured():

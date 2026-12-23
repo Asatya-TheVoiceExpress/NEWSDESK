@@ -25,18 +25,17 @@ All tools read and write one database, `voice_express.db`. Whatever you save in 
 
 ## Start of day
 
-1. Double-click **Voice Express Office.bat**.
-2. Click **Start everything** and wait for green dots.
-3. Open Newsroom, then **Waiting on you**. It lists comments to review, letters without a reply, ebook requests and failures.
-4. Click **Collect reader input** to pull new comments, letters, likes and subscribers from the shared Sheet.
+1. Double-click **Voice Express Office.bat** (on Linux, the **Voice Express Office** icon).
+2. Click **Start all** and wait for green dots.
+3. Open Newsroom, then **Queues**. It lists comments to review, letters without a reply, ebook requests and failures.
 
 ## Writing and publishing an article
 
-1. Open the Desk Editor. Write the piece or use **Import doc** for a Word file.
+1. Open the Desk Editor. Write the piece or use **Desk ▾ → Import from Word…** for a Word file.
 2. In the inspector, set title, strapline, category, section, tags, series, byline, geotag and a featured image. An article with no featured image shows as a card without a picture.
 3. Save often. Use **preview** to check it.
 4. Set the status to published and save (the **Publish** button does this). Use **Library** to review or unpublish several articles at once.
-5. Open Newsroom and click **Publish to both sites**. Read the preview, then click **Confirm**. Newsroom rebuilds the article's gazette, the month's broadsheet and both sites.
+5. Open Newsroom and click **Push to sites**. Read the preview, then click **Run**. Newsroom rebuilds the article's gazette, the month's broadsheet and both sites.
 
 A full publish can take about ten minutes when many PDFs rebuild. Do not close the launcher while it runs.
 
@@ -54,13 +53,13 @@ A full publish can take about ten minutes when many PDFs rebuild. Do not close t
 - Articles: Desk Editor, inspector, Document tab. Type to find a tag or create one.
 - Column entries: Columnroom, Tags field.
 - Newsstand items (PDFs, booklets, imported files): dtp, **Library...**, **Tags** button.
-- Manage the tag list (rename, merge, delete): Desk Editor, **Taxonomy**, Tags. Merging moves every article and column entry to the tag you keep.
+- Manage the tag list (rename, merge, delete): Desk Editor, **Desk ▾ → Tags & sections**, Tags. Merging moves every article and column entry to the tag you keep.
 
 ## Reader comments and letters
 
-1. After **Collect reader input**, open Social Manager.
+1. Open Social Manager.
 2. **Comments**: review pending comments. Approve or reject each one.
-3. **Mailbox**: read letters and reply.
+3. **Letters**: read letters and reply.
 4. Publish from Newsroom. Approvals, rejections and replies reach the reader only after a publish.
 
 ## PDFs and print layouts
@@ -70,7 +69,7 @@ dtp builds and edits print layouts. Use it for a special issue, a hand-tuned gaz
 ## Weekly
 
 1. Back up: open a command window in the desk folder and run `python ve_export.py`. Copy the zip it creates to another drive.
-2. Clear **Waiting on you** in Newsroom.
+2. Clear **Queues** in Newsroom.
 3. Tell the developer to push the two site repositories (below).
 
 ## Handing over to the developer
@@ -85,7 +84,6 @@ Give the developer the date and time of the last publish and what changed.
 |---|---|
 | A tool will not open | Check its dot in the launcher. Click **Start** on that row. |
 | Publish says a run is already going | Wait. If none is running, delete `.ve_pipeline.lock` in the desk folder and try again. |
-| Publish or Collect says the Sheet secret is missing | The `.ve_sheet_secret` file is missing. Ask the developer. |
 | A PDF will not build | Check that Chrome is installed. See `guides/install.md`. |
 | The site shows old content | Run Publish in Newsroom, then ask the developer to push. |
 | The Reader site is blank at first | It needs up to 20 seconds to load. Wait. |

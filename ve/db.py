@@ -79,7 +79,7 @@ def migrate(db):
     pk = [r[1] for r in sorted(db.execute('PRAGMA table_info(article_authors)').fetchall(),
                                key=lambda r: r[5]) if r[5]]
     if 'role' not in pk:
-        # one person can hold several credits on a story (e.g. writer and photographer)
+        # multi-credit
         db.execute('''CREATE TABLE article_authors_new (
             article_id  INTEGER NOT NULL REFERENCES articles(id) ON DELETE CASCADE,
             author_id   INTEGER NOT NULL REFERENCES authors(id) ON DELETE CASCADE,
@@ -403,7 +403,8 @@ def migrate(db):
 <ol>
 <li><strong>Whistleblower</strong>: Verified submissions go directly into our News Feed. If it should be out there, we’ll publish it.</li>
 <li><strong>Opinion</strong>: Logical substantiation required. 1,000–2,000 words.</li>
-<li><strong>Editorials</strong>: Essays 1,500–5,000 words. Experimental writing encouraged. No fiction or poetry.</li>
+<li><strong>Editorials</strong>: Essays 1,500–5,000 words. Experimental writing encouraged. No fiction.</li>
+<li><strong>Poetry</strong>: Keep line breaks and stanza spacing in the .docx exactly as they should appear.</li>
 <li><strong>Pictured</strong>: Photo stories. Minimum 3 photographs, at least 1080px on shortest side. Accompanying text optional, max 500 words.</li>
 </ol>"""
     for slug, title, content in [
@@ -434,6 +435,7 @@ def migrate(db):
         ('Culture',       'culture',       'Arts, film, literature, and social life',        6),
         ('Media',         'media',         'Press freedom and journalism',                   7),
         ('Features',      'features',      'Long reads, investigations, and analysis',       8),
+        ('Poetry',        'poetry',        'Poems and verse',                                9),
     ]
     for _nm, _sl, _ds, _so in _SECTIONS_SEED:
         try:

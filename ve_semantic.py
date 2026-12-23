@@ -5,6 +5,7 @@ import re
 PROSE_ROLES = {
     "lede", "analysis", "context", "scene", "testimony",
     "resolution", "note", "dateline", "caption", "subtitle", "description",
+    "verse",
 }
 QUOTE_VARIANTS = {"pull-quote", "field-quote", "spoken-quote", "quote-block"}
 PHOTO_TYPES = {"captioned", "dump", "scene", "crowd", "narrative",

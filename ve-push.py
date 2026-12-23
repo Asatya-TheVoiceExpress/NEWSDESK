@@ -8,7 +8,7 @@ DATA = os.path.join(OUT, 'data')
 
 JSX_SRC = os.path.join(BASE, 'static', 'js')
 JSX_KEEP = ['10-core.jsx', '20-cards.jsx', '30-read.jsx', '40-pages.jsx',
-            '55-columns.jsx', '60-admin.jsx', '70-puzzles.jsx', '80-rest.jsx']
+            '55-columns.jsx', '57-forms.jsx', '60-admin.jsx', '70-puzzles.jsx', '80-rest.jsx']
 SHIM_SRC = os.path.join(BASE, 'emag_shim.jsx')
 SHIM_OUT = '15-static-api.jsx'
 
@@ -548,6 +548,13 @@ def copy_static_assets(articles, authors, columns, pubs, newsletter_months=()):
     if os.path.exists(logo):
         copy_asset(logo, os.path.join(OUT, 'static'))
 
+    # fonts
+    fonts_src = os.path.join(BASE, 'static', 'fonts', 'vendor')
+    fonts_dst = os.path.join(OUT, 'static', 'fonts', 'vendor')
+    os.makedirs(fonts_dst, exist_ok=True)
+    for fn in os.listdir(fonts_src) if os.path.isdir(fonts_src) else []:
+        copy_asset(os.path.join(fonts_src, fn), fonts_dst)
+
     media_src = os.path.join(BASE, 'static', 'media')
     media_dst = os.path.join(OUT, 'static', 'media')
     os.makedirs(media_dst, exist_ok=True)
@@ -656,7 +663,7 @@ def copy_frontend():
 
     build = time.strftime('%Y%m%d%H%M%S')
     scripts = ['10-core.jsx', SHIM_OUT, '20-cards.jsx', '30-read.jsx', '40-pages.jsx',
-               '55-columns.jsx', '60-admin.jsx', '70-puzzles.jsx', '80-rest.jsx']
+               '55-columns.jsx', '57-forms.jsx', '60-admin.jsx', '70-puzzles.jsx', '80-rest.jsx']
     tags = '\n'.join(f'<script type="text/babel" src="static/js/{s}?v={build}"></script>' for s in scripts)
     html = f'''<!DOCTYPE html>
 <html lang="en">

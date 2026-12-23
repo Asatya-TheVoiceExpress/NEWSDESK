@@ -5,27 +5,30 @@ One SQLite database (`voice_express.db`) is the source of truth. The websites, P
 ```
 VoiceExpress/
   Voice Express Office.bat     double-click to open the launcher
-  voice_express_office.py      launcher window: start/stop tools, Collect, Publish
+  Voice Express Office.sh      same on Linux; --install adds menu + desktop icon
+  voice_express_office.py      launcher window: start/stop tools, Push to sites
   voice_express.db             the database (all content, users, publications)
   schema.sql                   base table definitions, loaded by app.py on first run
   requirements.txt             Python packages for the whole desk
   deploy.sh, deploy.config.json    server install (systemd, optional tunnel)
   broadsheet_config.json       masthead, contact and team text used in print layouts
-  logo-ve.png, fonts/          logo and web fonts
+  logo-ve.png, fonts/          logo and legacy web font subsets
   emag_shim.jsx                front-end shim used when building the emag mirror
 
   app.py                       reader site, public API and Editorial Desk admin (port 5000)
   templates/index.html         page shell for the reader site
   static/
     css/, js/                  reader site styles and React (JSX) front end
+                               (js/57-forms.jsx: Photo stories, Letters, Poetry pages)
     media/                     built gazettes, broadsheets, booklets (PDF and HTML)
     publications/              imported PDFs and layout sidecars for the Newsstand
     uploads/                   article and column images
+    fonts/vendor/              bundled print fonts (OFL): embedded in PDFs, linked by HTML artifacts
     logo.png, tve_logo.png     site logos
 
   desk_editor/                 Desk Editor (port 8787)
     serve.py, helpers.py       server
-    web/                       browser app (index.html, src/*.js, styles/)
+    web/                       browser app (index.html, src/*.js, styles/; src/ui.js: toast, sheets)
     config.json                port and paths
   columnroom/                  Columnroom (port 8789): serve.py, config.json
   social_manager/              Social Manager (port 8788): serve.py, config.json
@@ -40,16 +43,12 @@ VoiceExpress/
   pub_icons.py                 generated cover art for Newsstand items
   pdf_design_editor.py         saved layout enhancements for PDFs
 
-  ve_pipeline.py               collect and publish chains (with --dry-run preview)
+  ve_pipeline.py               publish and upload chains (with --dry-run preview)
   ve_maintenance.py            builds out-of-date gazettes, broadsheets, booklets
   ve-push.py                   rebuilds the emag mirror
   librarize.py                 rebuilds the Newsstand catalog and static copy
   ve_library.py                maps artifacts to publication rows and tags
   ve_prune.py                  removes old reader-made ebooks
-  ve_ebook_mail.py             emails finished ebooks to readers
-  site_data_get.py             Google Sheet to database (Collect)
-  site_data_put.py             database to Google Sheet (moderation, replies)
-  ve_sheet_reset.py            clears Sheet row links when the Sheet is replaced
   ve_semantic.py               normalizes article HTML to the site vocabulary
   ve_export.py, ve_import.py   backup to and restore from a zip
   ve_sync.py                   pull the database from a live server
@@ -60,8 +59,8 @@ VoiceExpress/
     paths.py                   where the database and media folders are
     tags.py                    tag helpers shared by all tools
     repo.py                    tag and column-entry writes shared by the tools
-  tools/
-    stand_apps_script.gs       Google Apps Script for the shared Sheet
+    desk_kit.py                shared desk shell: app links and ports, brand CSS, top bar, toast
+    fonts.py                   bundled print fonts: replaces Google Fonts in every PDF/HTML artifact
 
   emag/                        magazine site (its own git repository, generated)
   voiceexpressstand/           newsstand site (its own git repository, generated)
@@ -73,7 +72,7 @@ VoiceExpress/
   TODO.md                      open work for developers
 ```
 
-Generated or local only, never committed: `__pycache__/`, `.ve_secret`, `.ve_sheet_secret`, `.ve_maint_state.json`, `.ve_pipeline.lock`, `dtp.log`, `static/_dtp_cache/`, `static/design_screenshots/`, `desk_editor/previews/`, `desk_editor/thumbs/`.
+Generated or local only, never committed: `__pycache__/`, `static/_thumbs/`, `.ve_secret`, `.ve_maint_state.json`, `.ve_pipeline.lock`, `dtp.log`, `static/_dtp_cache/`, `static/design_screenshots/`, `desk_editor/previews/`, `desk_editor/thumbs/`.
 
 ## Rules for the mirrors
 

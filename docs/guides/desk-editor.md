@@ -4,14 +4,15 @@ The Desk Editor is where articles are written, tagged, previewed and published. 
 
 ## The screen
 
-- Top bar: tabs for open articles, then the buttons **Library**, **Authors**, **Taxonomy**, **Specials**, **Pages**, **Config**, **Import doc**, **preview**, **Publish**, **Push live**, **Save**. The **+** button opens the "Open project" list. The status text next to the buttons shows "unsaved", "saving...", "saved" or "save failed".
-- Toolbar under it: **B**, **I**, **link**, **fn** (footnote), **cite**, then the Insert buttons, then the **role** menu, then **-** and **+** to make the writing column narrower or wider.
+- Top bar: the **Desk ▾** menu, tabs for open articles, then **Preview**, **Publish** and **Save**. The **+** button opens the "Open project" list. The status text next to the buttons shows "Unsaved", "Saving…", "Saved" or "Not saved".
+- **Desk ▾** menu: **Library**, **Import from Word…**, **Authors**, **Tags & sections**, **Columns & publications**, **Pages**, **Settings**, **Focus mode**, **Shortcuts**, **Theme** (Auto, Light, Dark, Sepia; click to cycle), and links to the other desk apps.
+- Toolbar under it: the paragraph style menu (Body, Lede, Verse and the rest), **B**, **I**, **Link**, **Footnote**, **Cite**, **Insert ▾**, then **−** and **+** to make the writing column narrower or wider.
 - Left panel: **Media** and **Sources** tabs.
 - Middle: the article itself.
-- Right panel: **Document**, **Block**, **Citations**, **Translations**, **History** tabs.
+- Right panel: **Story**, **Block**, **Citations**, **Translations**, **History** tabs. **Story** is grouped: **Essentials** (open), **Publishing**, **SEO & social**, **Location**.
 - Bottom bar: word count, reading time, slug, section, save state.
 - Each panel has a collapse arrow. Use the small arrow at the screen edge to bring it back.
-- The **?** button (or F1, or the ? key outside a text field) lists shortcuts. The full-screen button starts focus mode. Press Esc to leave it.
+- F1, or the ? key outside a text field, lists shortcuts. **Desk ▾ → Focus mode** hides the panels. Press Esc to leave it.
 
 ## Keyboard shortcuts
 
@@ -58,7 +59,7 @@ All in the **Document** tab.
 These are two different fields.
 
 - **Category (format)** is the kind of piece.
-- **Section (beat)** is the topic area the piece belongs to. Sections are fixed; you can rename and reorder them under **Taxonomy**.
+- **Section (beat)** is the topic area the piece belongs to. Sections are fixed; you can rename and reorder them under **Tags & sections**.
 
 Set both in the **Document** tab. The section name shows in the bottom bar.
 
@@ -69,12 +70,12 @@ Set both in the **Document** tab. The section name shows in the bottom bar.
 3. If no tag has exactly that name, the list offers a "Create" line. Click it to make a new tag and add it.
 4. Click the x on a tag to remove it from this article.
 
-Tags are saved with the article. Use **Push live** to update the public sites. Clean up duplicates under **Taxonomy**, **Tags**.
+Tags are saved with the article. Use **Push to sites** in Newsroom to update the public sites. Clean up duplicates under **Tags & sections**, **Tags**.
 
 ## Series
 
 1. In **Document**, pick a **Series** from the menu.
-2. New series are made under **Taxonomy**, **Series**.
+2. New series are made under **Tags & sections**, **Series**.
 
 ## Byline and authors
 
@@ -183,23 +184,14 @@ Restoring is itself recorded as a new version. If the tab says "Save once to sta
 
 ## Preview
 
-Click **preview**. The article is saved, then opens in a new browser tab. A popup blocker may need to allow it.
+Click **Preview**. The article is saved, then opens in a new browser tab. A popup blocker may need to allow it.
 
 ## Publish and unpublish
 
-1. Click **Publish** and confirm. The status becomes "published" and the article is saved. If **Publish date** is empty it is set to now.
-2. To change the date, edit **Publish date** in **Document**.
-3. To unpublish, set **Status** to "draft" in **Document** and click **Save**. Or use **Unpublish** in the Library.
-4. Publishing marks the article live in the database. The public emag and Stand sites are snapshots. To update them, use **Push live**.
-
-## Push live
-
-1. Click **Push live**. A box opens.
-2. Leave both boxes ticked: rebuild emag (articles, authors, pages, newsletters) and rebuild the Stand catalogue.
-3. Click **Push live now**. It can take a minute. The log appears below.
-4. The button says "Finished with errors" if something failed. Read the log.
-
-The **Newsroom** link in the top bar opens the Newsroom app, described on screen as the place to publish to both sites.
+1. Click **Publish** (or Ctrl+Enter). It needs a title, a section and a featured image; if one is missing a message names it. The status becomes "Published" and the article is saved. If **Publish date** is empty it is set to now. The message that follows has **Undo** and **Open Newsroom**.
+2. To change the date, edit **Publish date** under **Story → Publishing**.
+3. To unpublish, set **Status** to "Draft" under **Story → Publishing** and click **Save**. Or use **Unpublish** in the Library.
+4. Publishing marks the article live in the database. The emag and Newsstand are rebuilt by **Push to sites** in Newsroom.
 
 ## Library
 
@@ -222,13 +214,13 @@ Batch actions:
 
 ## Authors
 
-Click **Authors**. Pick a person on the left, or click **+ New author** and type a name.
+Open **Desk ▾ → Authors**. Pick a person on the left, or click **+ New author** and type a name.
 
 Fields: **Name**, **Role**, **Author type**, **Bio**, **Avatar URL**, **Twitter**, **Instagram**, and a **Link tree** (**+ link**, each with title, address and type). Click **Save author**.
 
-## Taxonomy
+## Tags & sections
 
-Click **Taxonomy**. Four tabs.
+Open **Desk ▾ → Tags & sections**. Four tabs.
 
 - **Categories**: type a name and click **+ Add**. Click a name to rename it. **merge into** moves all articles to another category and deletes this one. **delete** removes the category; articles keep everything else.
 - **Sections**: rename, and set the number that decides the order. You cannot add or delete sections here.
@@ -237,9 +229,9 @@ Click **Taxonomy**. Four tabs.
 
 Each row shows how many articles use it.
 
-## Specials
+## Columns & publications
 
-Click **Specials**. Three tabs.
+Open **Desk ▾ → Columns & publications**. Three tabs.
 
 **Columns**
 
@@ -268,18 +260,18 @@ Click **Pages**. The list has About and Submissions, plus any others.
 
 1. Pick a page. Edit **Page title** and **Page content**. The bar has B, I, H2, paragraph, bullet list and link.
 2. Click **Save page**.
-3. **+ New page** asks for a slug (letters, numbers, dashes; it becomes the address) and a title.
-4. Use **Push live** to update the public site.
+3. **+ New page** asks for a title and, optionally, a slug (the address). The slug is made from the title if left blank.
+4. Use **Push to sites** in Newsroom to update the public site.
 
-## Config
+## Settings
 
-Click **Config**. Groups: Publication, Team, Contact, Support, Print. Edit the fields and click **Save config**. The next PDF, newsletter or magazine build uses the new values. Closing with unsaved changes asks for confirmation.
+Open **Desk ▾ → Settings**. Groups: Publication, Team, Contact, Support, Print. Edit the fields and click **Save config**. The next PDF, newsletter or magazine build uses the new values. Closing with unsaved changes asks for confirmation.
 
 Print holds broadsheet and magazine settings such as paper size, columns, current issue number and checkboxes (include sudoku, support page, grayscale images and others).
 
-## Import doc
+## Import from Word
 
-Click **Import doc** and choose a file: .docx, .doc, .rtf, .odt, .html, .htm, .md or .txt.
+Open **Desk ▾ → Import from Word…** and choose a file: .docx, .doc, .rtf, .odt, .html, .htm, .md or .txt.
 
 - If the article is empty, the file becomes the article. If not, it is added at the cursor.
 - The first heading becomes the title if the title is blank.
@@ -289,8 +281,8 @@ Click **Import doc** and choose a file: .docx, .doc, .rtf, .odt, .html, .htm, .m
 
 ## When something looks wrong
 
-- "save failed": click **Save** again. If it keeps failing, the Desk Editor server may have stopped. Copy your text somewhere safe before reloading.
-- Changes not on the public site: use **Push live**. Publishing alone does not update it.
+- "Not saved": click **Retry** in the message, or **Save**. If it keeps failing, the Desk Editor server may have stopped. Copy your text somewhere safe before reloading.
+- Changes not on the public site: run **Push to sites** in Newsroom. Publishing alone does not update it.
 - Image missing after save: photo blocks without an image are removed on save. Add the image first.
 - A dot on a tab means unsaved changes.
 - Tag not in the list: type its name and choose the Create line.
@@ -299,3 +291,9 @@ Click **Import doc** and choose a file: .docx, .doc, .rtf, .odt, .html, .htm, .m
 - Auto-translate fails: write the translation by hand.
 - Import fails: check the file type against the list above.
 - The Library map does not load: it needs an internet connection.
+
+## Poems, letters and photo stories
+
+- **Poem**: set **Section** to Poetry. Insert ▾ → **Stanza** adds a verse paragraph. Shift+Enter starts a new line inside the stanza; Enter starts the next stanza. Poems appear on the reader site's Poetry page, where readers can browse by poem, by line and by rhyme.
+- **Letter**: set **Category** to Letters. If the letter opens with "To," and an address, the Letters page files it under that addressee. Reader letters appear there once marked **Show on letters page** in Social Manager.
+- **Photo story**: set **Category** to Photo Essays. Each photo's caption comes from the photo block; the paragraphs after a photo become its text in the Story view.

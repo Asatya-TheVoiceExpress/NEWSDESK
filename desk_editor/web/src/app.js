@@ -8,9 +8,10 @@ import { initInspector } from './inspector.js';
 import { openAuthorsBoard } from './authors.js';
 import { openLibrary } from './library.js';
 import { openPagesBoard } from './pages.js';
-import { openConfigBoard, openPublishBoard } from './config.js';
+import { openConfigBoard } from './config.js';
 import { openTaxonomyBoard } from './taxonomy.js';
 import { openSpecialsBoard } from './specials.js';
+import { ask, toast, keepSelection } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
 const META_KEYS = ['title', 'slug', 'subtitle', 'excerpt', 'byline', 'seo_description', 'seo_keywords',
@@ -37,7 +38,7 @@ const ctx = {
   getCitations: () => ctx.state.citations,
   addCitation(c) { if (!ctx.state.citations.some(x => x.url && x.url === c.url)) { ctx.state.citations.push(c); ctx.markDirty(); inspector.renderCites(); } },
   newCitationInline() { ctx.state.citations.push({ reference_text: '', url: '', author: '', published_date: '' }); showRightPane('cites'); inspector.renderCites(); ctx.markDirty(); },
-  annotate(text) { const note = prompt(`Annotation on "${text.slice(0, 30)}…"`); if (note) { editor.focus(); const n = editor.canvas.querySelectorAll('p.fn[id^="fn"]').length + 1; editor.insertCitationRef(n); editor.canvas.insertAdjacentHTML('beforeend', `<p class="fn" id="fn${n}">${n}. ${escapeHTML(note)}</p>`); ctx.markDirty(); } },
+  async annotate(text) { const back = keepSelection(); const note = await ask(`Note on “${text.slice(0, 30)}…”`); editor.focus(); back(); if (note) { const n = editor.canvas.querySelectorAll('p.fn[id^="fn"]').length + 1; editor.insertCitationRef(n); editor.canvas.insertAdjacentHTML('beforeend', `<p class="fn" id="fn${n}">${n}. ${escapeHTML(note)}</p>`); ctx.markDirty(); } },
   reload() { if (ctx.state.id) openArticle(ctx.state.id, true); },
   isDirty: () => !!tabs[active]?.dirty,
   setFeatured(url) { if (!url) return; ctx.state.featured_image = url; ctx.markDirty(); if (!$('de-pane-doc').hidden) inspector.renderDoc(); },
@@ -51,6 +52,7 @@ const ctx = {
 };
 
 async function boot() {
+  applyTheme(readTheme());
   lookups = await api.lookups();
   editor = new Editor($('de-canvas'), { onChange, onCaret });
   menus = initMenus(editor, ctx);
@@ -77,7 +79,7 @@ function onChange() {
 function markTabDirty(t) {
   if (!t) return;
   t.dirty = true; t.rev = (t.rev || 0) + 1;
-  if (t === tabs[active]) setSave('unsaved', 'is-dirty');
+  if (t === tabs[active]) setSave('Unsaved', 'is-dirty');
   scheduleAutosave(t);
 }
 function onCaret() {
@@ -93,12 +95,12 @@ function syncRoleSelect() {
 }
 
 function buildToolbar() {
-  const ins = $('de-insert-group');
-  BLOCKS.forEach(b => {
-    const btn = document.createElement('button'); btn.textContent = b.label; btn.title = `Insert ${b.label}`;
-    btn.onmousedown = (e) => { e.preventDefault(); editor.focus(); editor.insertBlock(b.id); };
-    ins.appendChild(btn);
-  });
+  const ins = $('de-insert');
+  ins.onmousedown = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const r = ins.getBoundingClientRect();
+    showMenu(BLOCKS.map(b => ({ label: b.label, icon: b.icon, fn: () => { editor.focus(); editor.insertBlock(b.id); } })), r.left, r.bottom + 4);
+  };
   document.querySelectorAll('#de-toolbar [data-mark]').forEach(btn =>
     btn.onmousedown = (e) => { e.preventDefault(); editor.exec(btn.dataset.mark); });
   document.querySelectorAll('#de-toolbar [data-cmd]').forEach(btn =>
@@ -108,7 +110,7 @@ function buildToolbar() {
       else if (btn.dataset.cmd === 'cite') ctx.newCitationInline(); });
 
   const roleSel = $('de-role-select');
-  ['', ...lookups.prose_roles].forEach(r => { if (r === '') return; const o = document.createElement('option'); o.value = r; o.textContent = r; roleSel.appendChild(o); });
+  lookups.prose_roles.forEach(r => { const o = document.createElement('option'); o.value = r; o.textContent = r.charAt(0).toUpperCase() + r.slice(1); roleSel.appendChild(o); });
   roleSel.onchange = () => { editor.applyRole(roleSel.value); editor.focus(); };
 
   let measure = 46;
@@ -196,6 +198,7 @@ function wireShortcuts() {
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(tabs[active], { manual: true }); }
     else if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openWIP(); }
     else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); editor.makeLink(); }
+    else if (mod && e.key === 'Enter') { e.preventDefault(); doPublish(); }
     else if (e.key === 'F1') { e.preventDefault(); openHelp(); }
     else if (e.key === '?' && !editing) { e.preventDefault(); openHelp(); }
     else if (e.key === 'Escape') { if (document.querySelector('.de-app').classList.contains('de-zen')) toggleZen(false); }
@@ -214,20 +217,20 @@ function toggleZen(on) {
 
 const HELP = [
   ['Editing', [['Ctrl+B / Ctrl+I', 'Bold / italic'], ['Ctrl+K', 'Link'],
-    ['Ctrl+Z / Ctrl+Y', 'Undo / redo (incl. block ops)'], ['/', 'Insert-block menu (then ↑ ↓ Enter)']]],
-  ['Document', [['Ctrl+S', 'Save draft'], ['Ctrl+O', 'Open / Library'],
-    ['⤢ / Esc', 'Focus mode on / off'], ['F1 or ?', 'This help']]],
+    ['Ctrl+Z / Ctrl+Y', 'Undo / redo'], ['/', 'Insert block'], ['Shift+Enter', 'New line in a stanza']]],
+  ['Document', [['Ctrl+S', 'Save'], ['Ctrl+O', 'Open'], ['Ctrl+Enter', 'Publish'],
+    ['Esc', 'Leave focus mode'], ['F1 or ?', 'Shortcuts']]],
   ['Markdown (start of line)', [['## ', 'Section heading'], ['> ', 'Spoken quote'], ['"" ', 'Pull quote'],
     ['- or *', 'Bulleted list'], ['1. ', 'Numbered list'], ['---', 'Divider']]],
-  ['Mouse', [['Right-click ¶', 'Assign role / block actions'], ['Right-click selection', 'Quote / link / cite / annotate'],
-    ['Drag ⠿ gutter handle', 'Move a block'], ['Drag palette thumb', 'Insert image / drop in a grid cell']]],
+  ['Mouse', [['Right-click paragraph', 'Style and block actions'], ['Right-click selection', 'Quote, link, cite, note'],
+    ['Drag ⠿', 'Move a block'], ['Drag a thumbnail', 'Insert an image']]],
 ];
 function openHelp() {
   if (document.getElementById('de-help-back')) return;
   const back = document.createElement('div'); back.className = 'de-modal-back'; back.id = 'de-help-back';
   back.innerHTML = `<div class="de-modal" style="width:min(640px,94vw)">
-    <div class="de-modal-head"><h3>Keyboard & mouse</h3><span style="flex:1"></span>
-      <button class="de-mini" id="help-close">close</button></div>
+    <div class="de-modal-head"><h3>Shortcuts</h3><span style="flex:1"></span>
+      <button class="de-mini" id="help-close">Close</button></div>
     <div class="de-modal-body de-help">${HELP.map(([sec, rows]) =>
       `<h4>${sec}</h4>` + rows.map(([k, v]) => `<div class="de-help-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')).join('')}</div></div>`;
   document.body.appendChild(back);
@@ -240,28 +243,39 @@ function wireTopButtons() {
   $('de-btn-save').onclick = () => save(tabs[active], { manual: true });
   $('de-btn-preview').onclick = doPreview;
   $('de-btn-publish').onclick = doPublish;
-  $('de-btn-ingest').onclick = () => $('de-ingest-input').click();
   $('de-ingest-input').onchange = async (e) => {
     const file = e.target.files[0];
     e.target.value = '';
     if (file) await doIngest(file);
   };
-  $('de-btn-authors').onclick = () => openAuthorsBoard(refreshLookups);
-  $('de-btn-taxonomy').onclick = () => openTaxonomyBoard(refreshLookups);
-  $('de-btn-specials').onclick = () => openSpecialsBoard(refreshLookups);
-  $('de-btn-pages').onclick = () => openPagesBoard();
-  $('de-btn-config').onclick = () => openConfigBoard();
-  $('de-btn-rebuild').onclick = () => openPublishBoard();
   const lib = () => openLibrary({ lookups, openArticle, currentId: () => ctx.state.id, refresh: refreshLookups });
-  $('de-btn-library').onclick = lib;
-  $('de-brand').onclick = lib;
-  $('de-btn-help').onclick = openHelp;
-  $('de-btn-zen').onclick = () => toggleZen();
+  $('de-brand').onmousedown = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const r = $('de-brand').getBoundingClientRect();
+    const theme = readTheme();
+    const apps = (lookups.apps || []).filter(a => a.key !== 'desk_editor');
+    showMenu([
+      { label: 'Library', hint: 'Ctrl+O', fn: lib },
+      { label: 'Import from Word…', fn: () => $('de-ingest-input').click() },
+      { sep: true },
+      { label: 'Authors', fn: () => openAuthorsBoard(refreshLookups) },
+      { label: 'Tags & sections', fn: () => openTaxonomyBoard(refreshLookups) },
+      { label: 'Columns & publications', fn: () => openSpecialsBoard(refreshLookups) },
+      { label: 'Pages', fn: () => openPagesBoard() },
+      { label: 'Settings', fn: () => openConfigBoard() },
+      { sep: true },
+      { label: 'Focus mode', fn: () => toggleZen() },
+      { label: 'Shortcuts', hint: 'F1', fn: openHelp },
+      { label: 'Theme', hint: theme.charAt(0).toUpperCase() + theme.slice(1), fn: () => { const order = ['auto', 'light', 'dark', 'sepia']; setTheme(order[(order.indexOf(theme) + 1) % 4]); } },
+      { sep: true },
+      ...apps.map(a => ({ label: a.name, hint: '↗', fn: () => window.open(a.url, '_blank') })),
+    ], r.left, r.bottom + 4);
+  };
   $('de-zen-exit').onclick = () => toggleZen(false);
 }
 async function doIngest(file) {
   const isBlank = editor.canvas.textContent.trim() === '' && !editor.canvas.querySelector('img');
-  setSave('importing…', 'is-dirty');
+  setSave('Importing…', 'is-dirty');
   try {
     const id = await ctx.ensureArticleId();
     const { html, title } = await api.ingest(file, id);
@@ -272,16 +286,30 @@ async function doIngest(file) {
     ctx.markDirty();
     editor.focus();
   } catch (e) {
-    setSave('unsaved', 'is-dirty');
-    alert('Import failed: ' + e.message);
+    setSave('Not saved', 'is-dirty');
+    toast('Import failed: ' + e.message);
   }
 }
+function publishBlockers() {
+  const st = ctx.state, out = [];
+  if (!st.title.trim()) out.push('title');
+  if (!st.section_id) out.push('section');
+  if (!st.featured_image) out.push('featured image');
+  return out;
+}
 async function doPublish() {
-  if (!confirm('Publish to the live site? This sets the article live for the print + publishing pipelines.')) return;
+  const missing = publishBlockers();
+  if (missing.length) { toast('Needs ' + missing.join(', ') + ' before publishing'); showRightPane('doc'); return; }
+  const was = { status: ctx.state.status, published_at: ctx.state.published_at };
   ctx.state.status = 'published';
   if (!ctx.state.published_at) ctx.state.published_at = localNow();
   await save(tabs[active], { manual: true, message: 'published' });
   inspector.renderDoc();
+  const nr = (lookups.apps || []).find(a => a.key === 'newsroom');
+  toast('Published. Push to sites from Newsroom.', {
+    action: nr && { label: 'Open Newsroom', fn: () => window.open(nr.url, '_blank') },
+    undo: async () => { Object.assign(ctx.state, was); await save(tabs[active], { manual: true, message: 'unpublished' }); inspector.renderDoc(); },
+  });
 }
 async function refreshLookups() {
   Object.assign(lookups, await api.lookups());
@@ -322,7 +350,7 @@ function switchTo(i, force = false) {
   palette.load(t.state).catch(() => {});
   sources.load(t.state.id).catch(() => {});
   renderTabs(); updateStats();
-  setSave(t.dirty ? 'unsaved' : 'saved', t.dirty ? 'is-dirty' : 'is-saved');
+  setSave(t.dirty ? 'Unsaved' : 'Saved', t.dirty ? 'is-dirty' : 'is-saved');
 }
 function renderTabs() {
   const strip = $('de-tabstrip'); strip.innerHTML = '';
@@ -341,10 +369,13 @@ function renderTabs() {
   });
 }
 function closeTab(i) {
-  if (tabs[i].dirty && !confirm('Close without saving?')) return;
-  clearTimeout(tabs[i].timer);
+  const t = tabs[i];
+  clearTimeout(t.timer);
   const wasActive = i === active;
+  if (wasActive) t.html = editor.serialize();
   tabs.splice(i, 1);
+  if (t.dirty) toast(`Closed “${t.state.title || 'Untitled'}” with unsaved changes`,
+    { undo: () => { const cur = tabs[active]; tabs.splice(Math.min(i, tabs.length), 0, t); active = tabs.indexOf(cur); switchTo(tabs.indexOf(t)); scheduleAutosave(t); } });
   if (!tabs.length) { active = -1; newTab(); return; }
   if (wasActive) { const ni = Math.min(i, tabs.length - 1); active = -1; switchTo(ni); }
   else { if (i < active) active--; renderTabs(); }
@@ -374,13 +405,13 @@ function buildPayload(t) {
   META_KEYS.forEach(k => p[k] = s[k]);
   return p;
 }
-// A never-saved article is created once it has a title or ~20 characters of text.
+// create on title or ~20 chars
 function canAutosave(t) {
   if (t.state.id) return true;
   const html = t === tabs[active] ? editor.serialize() : t.html;
   return !!(t.state.title || '').trim() || html.replace(/<[^>]+>/g, '').trim().length >= 20;
 }
-// One request in flight per tab; edits made meanwhile trigger one follow-up save.
+// 1 in flight/tab + 1 queued
 function save(t = tabs[active], { silent = false, manual = false, message = '' } = {}) {
   if (!t) return Promise.resolve();
   clearTimeout(t.timer);
@@ -388,7 +419,7 @@ function save(t = tabs[active], { silent = false, manual = false, message = '' }
   const startRev = t.rev || 0;
   const payload = buildPayload(t);
   if (manual) { payload.version = true; payload.version_message = message || 'saved'; }
-  if (t === tabs[active]) setSave('saving…', 'is-dirty');
+  if (t === tabs[active]) setSave('Saving…', 'is-dirty');
   t.saving = (async () => {
     try {
       if (t.state.id) await api.update(t.state.id, payload);
@@ -399,14 +430,14 @@ function save(t = tabs[active], { silent = false, manual = false, message = '' }
       }
       if ((t.rev || 0) === startRev) t.dirty = false;
       if (t === tabs[active]) {
-        setSave(t.dirty ? 'unsaved' : 'saved', t.dirty ? 'is-dirty' : 'is-saved');
+        setSave(t.dirty ? 'Unsaved' : 'Saved', t.dirty ? 'is-dirty' : 'is-saved');
         if (!$('de-pane-history').hidden) inspector.renderHistory();
       }
       renderTabs();
     } catch (e) {
       console.error(e);
-      if (t === tabs[active]) setSave('save failed', 'is-dirty');
-      if (!silent) alert('Save failed: ' + e.message);
+      if (t === tabs[active]) setSave('Not saved', 'is-dirty');
+      if (!silent) toast('Not saved: ' + e.message, { action: { label: 'Retry', fn: () => save(t, { manual: true }) } });
     } finally {
       t.saving = null;
       if (t.again) {
@@ -472,4 +503,8 @@ function setSave(text, cls) {
 const slugish = (t) => t.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').slice(0, 40);
 const escapeHTML = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-boot().catch(e => { console.error(e); alert('Failed to start: ' + e.message); });
+function readTheme() { try { return localStorage.getItem('ve-desk-theme') || 'auto'; } catch { return 'auto'; } }
+function applyTheme(t) { if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t; }
+function setTheme(t) { try { localStorage.setItem('ve-desk-theme', t); } catch {} applyTheme(t); }
+
+boot().catch(e => { console.error(e); toast('Desk Editor did not start: ' + e.message, { ms: 60000 }); });

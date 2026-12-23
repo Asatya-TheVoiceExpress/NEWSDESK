@@ -81,6 +81,7 @@ _CAT_LAYOUT = {
     'review':        'arts',
     'opinion':       'essay',
     'essay':         'literary',
+    'poem':          'literary',
     'profile':       'portrait',
     'feature':       'longform',
     'longform':      'longform',
@@ -118,6 +119,7 @@ _END_MARKS = {
     'ground_report': '<div class="art-end-mark art-end-mark--square">&#9632;</div>',
     'opinion':       '<div class="art-end-mark art-end-mark--diamond">&#9670;</div>',
     'essay':         '<div class="art-end-mark art-end-mark--diamond">&#9670;</div>',
+    'poem':          '<div class="art-end-mark art-end-mark--diamond">&#9670;</div>',
     'profile':       '<div class="art-end-mark art-end-mark--diamond">&#9670;</div>',
     'culture':       '<div class="art-end-mark art-end-mark--bullet">&#8226;</div>',
     'review':        '<div class="art-end-mark art-end-mark--bullet">&#8226;</div>',
@@ -328,6 +330,7 @@ def _detect_type(art):
     sect    = (art.get('section_name', '') or '').lower()
     needle  = ' '.join(tags + [sect, cat_name, (art.get('title', '') or '').lower()])
 
+    if sect == 'poetry' or 'data-text-role="verse"' in content:     return 'poem'
     if 'photo-essay-deck' in content:                               return 'photo_essay'
     if imgs >= 4 and wc < 400:                                      return 'photo_essay'
     if any(k in needle for k in ('photo essay', 'photo-essay',
@@ -358,7 +361,7 @@ def _art_accent(art, idx):
 
 
 def _col_class(wc, art_type='essay', body_html=''):
-    if art_type == 'photo_essay':
+    if art_type in ('photo_essay', 'poem'):
         return 'cols-1'
 
     has_lede  = ('data-text-role="lede"'  in body_html or
@@ -1245,7 +1248,7 @@ def _para_fit(words):
 
 def _render_blocks(blk_list, art_type, pq_style, accent, is_first, citations=None):
     parts     = []
-    drop_done = [not is_first]
+    drop_done = [not is_first or art_type == 'poem']
     n         = len(blk_list)
     consumed  = set()
 
@@ -1280,6 +1283,7 @@ def _render_blocks(blk_list, art_type, pq_style, accent, is_first, citations=Non
                 'resolution': 'role-resolution',
                 'note':       'role-note',
                 'context':    'role-context',
+                'verse':      'role-verse',
             }
             if role in _ROLE_CLASS:
                 rc = _ROLE_CLASS[role]
@@ -2074,6 +2078,10 @@ body { font-family:var(--serif); color:var(--ink) }
   font-family:var(--mono)!important; font-size:.68em!important;
   text-transform:uppercase; letter-spacing:.1em; color:var(--mid);
   text-indent:0!important; margin-bottom:.6em!important;
+}
+.role-verse {
+  margin:0 0 1.1em!important; text-align:left; hyphens:none;
+  break-inside:avoid; text-indent:0!important;
 }
 .role-testimony {
   font-style:italic; border-left:2px solid var(--ac,var(--accent));

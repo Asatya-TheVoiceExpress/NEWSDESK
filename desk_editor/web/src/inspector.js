@@ -1,3 +1,4 @@
+import { sure } from './ui.js';
 import { api } from './api.js';
 
 export function initInspector(editor, ctx) {
@@ -11,13 +12,14 @@ export function initInspector(editor, ctx) {
 
   const TRANS_LANGS = { hi: 'हिंदी', fr: 'Français', es: 'Español', ar: 'العربية', zh: '中文', de: 'Deutsch' };
 
-  function field(label, key, { type = 'text', area = false, hint = '' } = {}) {
+  function field(label, key, { type = 'text', area = false, hint = '', placeholder = '' } = {}) {
     const wrap = document.createElement('div'); wrap.className = 'de-field';
     wrap.innerHTML = `<label>${label}</label>`;
     const inp = document.createElement(area ? 'textarea' : 'input');
     if (!area) inp.type = type;
+    if (placeholder) inp.placeholder = placeholder;
     inp.value = S()[key] ?? '';
-    // datetime-local rejects seconds/microseconds/timezones, which made stored dates look blank
+    // datetime-local fmt
     if (type === 'datetime-local' && S()[key]) inp.value = String(S()[key]).replace(' ', 'T').slice(0, 16);
     inp.addEventListener('input', () => { S()[key] = inp.value; ctx.markDirty(); if (key === 'title') ctx.onTitle(); });
     wrap.appendChild(inp);
@@ -35,14 +37,21 @@ export function initInspector(editor, ctx) {
     wrap.appendChild(sel); return wrap;
   }
 
+  const openGroups = new Set(['Essentials']);
+  function group(title) {
+    const d = document.createElement('details'); d.className = 'de-group';
+    d.open = openGroups.has(title);
+    d.ontoggle = () => { d.open ? openGroups.add(title) : openGroups.delete(title); };
+    d.innerHTML = `<summary>${title}</summary>`;
+    paneDoc.appendChild(d); return d;
+  }
   function renderDoc() {
-    paneDoc.innerHTML = '<h4>Document</h4>';
-    paneDoc.append(
+    paneDoc.innerHTML = '';
+    const ess = group('Essentials');
+    ess.append(
       field('Title', 'title'),
-      field('Slug (URL)', 'slug', { hint: 'Auto from title; edit to override' }),
-      field('Strapline / subtitle', 'subtitle'),
-      field('Excerpt / deck', 'excerpt', { area: true }),
-      field('Byline (free text)', 'byline', { hint: 'Leave blank to auto-compose from authors' }),
+      field('Strapline', 'subtitle'),
+      field('Excerpt', 'excerpt', { area: true }),
     );
     const aWrap = document.createElement('div'); aWrap.className = 'de-field';
     aWrap.innerHTML = '<label>Authors</label>';
@@ -65,37 +74,38 @@ export function initInspector(editor, ctx) {
       });
     }
     drawAuthors();
-    const addA = document.createElement('button'); addA.className = 'de-mini'; addA.textContent = '+ author';
+    const addA = document.createElement('button'); addA.className = 'de-mini'; addA.textContent = 'Add author';
     addA.onclick = () => { (S().authors = S().authors || []).push({ author_id: lk.authors[0]?.id, name: lk.authors[0]?.name, role: 'author', sort_order: S().authors.length }); drawAuthors(); ctx.markDirty(); };
-    aWrap.appendChild(addA); paneDoc.appendChild(aWrap);
+    aWrap.appendChild(addA); ess.appendChild(aWrap);
 
-    paneDoc.append(
-      select('Category (format)', 'category_id', lk.categories),
-      select('Section (beat)', 'section_id', lk.sections),
-      select('Series', 'series_id', lk.series, 'id', 'title'),
+    ess.append(
+      select('Section', 'section_id', lk.sections),
+      select('Category', 'category_id', lk.categories),
     );
-    paneDoc.appendChild(tagField());
+    ess.appendChild(tagField());
+    ess.appendChild(heroField());
 
-    paneDoc.appendChild(heroField());
-
-    paneDoc.append(
-      select('Status', 'status', [{ id: 'draft', name: 'draft' }, { id: 'published', name: 'published' }], 'id', 'name'),
+    group('Publishing').append(
+      select('Status', 'status', [{ id: 'draft', name: 'Draft' }, { id: 'published', name: 'Published' }], 'id', 'name'),
       field('Publish date', 'published_at', { type: 'datetime-local' }),
+      select('Series', 'series_id', lk.series, 'id', 'title'),
+      field('Slug', 'slug', { placeholder: 'from title' }),
+      field('Byline', 'byline', { placeholder: 'from authors' }),
       field('Language', 'language'),
+    );
+    group('SEO & social').append(
+      field('Description', 'seo_description', { area: true }),
+      field('Keywords', 'seo_keywords'),
     );
     const geo = document.createElement('div'); geo.className = 'de-row';
     geo.append(field('Latitude', 'latitude'), field('Longitude', 'longitude'));
-    paneDoc.append(field('Location name', 'location_name'), geo);
-    paneDoc.append(
-      field('SEO description', 'seo_description', { area: true }),
-      field('SEO keywords', 'seo_keywords'),
-    );
+    group('Location').append(field('Place', 'location_name'), geo);
   }
 
   function heroField() {
     const wrap = document.createElement('div'); wrap.className = 'de-field'; wrap.innerHTML = '<label>Featured image</label>';
     const slot = document.createElement('div'); slot.className = 'de-hero';
-    const path = document.createElement('input'); path.placeholder = 'or paste a /static/uploads/… path'; path.style.marginTop = '.4rem';
+    const path = document.createElement('input'); path.placeholder = '/static/uploads/…'; path.style.marginTop = '.4rem';
     const render = () => {
       const v = S().featured_image || '';
       slot.innerHTML = v ? `<img src="${v}"><button class="de-hero-x" title="Remove">×</button>` : '<span>drag an image here, or click to choose</span>';
@@ -116,7 +126,7 @@ export function initInspector(editor, ctx) {
     wrap.innerHTML = '<label>Tags</label>';
     const chips = document.createElement('div'); chips.className = 'de-chips de-tag-chips';
     const box = document.createElement('div'); box.className = 'de-tag-input';
-    const input = document.createElement('input'); input.placeholder = 'type to find or create a tag…';
+    const input = document.createElement('input'); input.placeholder = 'Find or add a tag';
     const sugg = document.createElement('div'); sugg.className = 'de-tag-sugg de-menu'; sugg.hidden = true;
     box.append(input, sugg); wrap.append(chips, box);
 
@@ -160,7 +170,7 @@ export function initInspector(editor, ctx) {
   function renderBlock() {
     paneBlock.innerHTML = '<h4>Block</h4>';
     const b = editor.activeBlock();
-    if (!b) { paneBlock.insertAdjacentHTML('beforeend', '<div class="de-hint">No block selected.</div>'); return; }
+    if (!b) { paneBlock.insertAdjacentHTML('beforeend', '<div class="de-hint">No block selected</div>'); return; }
     const cell = editor.activeCell();
 
     const type = blockLabel(b);
@@ -172,7 +182,7 @@ export function initInspector(editor, ctx) {
         ? ['captioned', 'portrait', 'document', 'reference', 'scene', 'narrative']
         : ['grid', 'dump', 'sequence', 'comic', 'crowd', 'collage'];
       const w = document.createElement('div'); w.className = 'de-field';
-      w.innerHTML = '<label>Figure type (print layout)</label>';
+      w.innerHTML = '<label>Figure type</label>';
       const s = document.createElement('select'); s.innerHTML = opts.map(o => `<option ${o === cur ? 'selected' : ''}>${o}</option>`).join('');
       s.onchange = () => { b.dataset.type = s.value; editor.changed(); };
       w.appendChild(s); paneBlock.appendChild(w);
@@ -219,7 +229,7 @@ export function initInspector(editor, ctx) {
 
   async function renderTrans() {
     paneTrans.innerHTML = '<h4>Translations</h4>';
-    if (!S().id) { paneTrans.insertAdjacentHTML('beforeend', '<div class="de-hint">Save once to start adding translations.</div>'); return; }
+    if (!S().id) { paneTrans.insertAdjacentHTML('beforeend', '<div class="de-hint">Available after the first save</div>'); return; }
 
     const native = S().language || 'en';
     const rows = await api.translations(S().id).catch(() => []);
@@ -235,14 +245,14 @@ export function initInspector(editor, ctx) {
         const edit = document.createElement('button'); edit.className = 'de-mini'; edit.textContent = 'Edit';
         edit.onclick = () => openEditor(t);
         const del = document.createElement('button'); del.className = 'de-mini'; del.textContent = '×';
-        del.onclick = async () => { if (!confirm('Delete this translation?')) return; await api.translationDelete(S().id, t.language); renderTrans(); };
+        del.onclick = async () => { if (!await sure(`Delete the ${t.language} translation?`)) return; await api.translationDelete(S().id, t.language); renderTrans(); };
         row.append(label, edit, del); wrap.appendChild(row);
       });
       paneTrans.appendChild(wrap);
     }
 
     const remaining = Object.keys(TRANS_LANGS).filter(c => c !== native);
-    if (!remaining.length) { paneTrans.insertAdjacentHTML('beforeend', '<div class="de-hint">No supported target languages left.</div>'); return; }
+    if (!remaining.length) { paneTrans.insertAdjacentHTML('beforeend', '<div class="de-hint">All languages added</div>'); return; }
 
     const addWrap = document.createElement('div');
     addWrap.innerHTML = '<label style="display:block;margin-bottom:.4rem">Add / Replace</label>';
@@ -315,16 +325,16 @@ export function initInspector(editor, ctx) {
 
   async function renderHistory() {
     paneHist.innerHTML = '<h4>History</h4>';
-    if (!S().id) { paneHist.insertAdjacentHTML('beforeend', '<div class="de-hint">Save once to start history.</div>'); return; }
+    if (!S().id) { paneHist.insertAdjacentHTML('beforeend', '<div class="de-hint">Available after the first save</div>'); return; }
     const vs = await api.versions(S().id);
-    if (!vs.length) { paneHist.insertAdjacentHTML('beforeend', '<div class="de-hint">No versions yet.</div>'); return; }
+    if (!vs.length) { paneHist.insertAdjacentHTML('beforeend', '<div class="de-hint">No versions</div>'); return; }
     vs.forEach(v => {
       const d = document.createElement('div'); d.className = 'de-version';
       d.innerHTML = `<div class="m">${v.message || 'saved'}</div><div class="d">${new Date(v.created_at).toLocaleString()} · ${v.display_name || ''}</div>`;
       const r = document.createElement('button'); r.className = 'de-mini'; r.textContent = 'Restore'; r.style.marginTop = '.3rem';
       r.onclick = async () => {
-        const msg = ctx.isDirty() ? 'Restore this version? Your unsaved changes in this tab will be lost.' : 'Restore this version?';
-        if (confirm(msg)) { await api.restore(S().id, v.id); ctx.reload(); }
+        const msg = ctx.isDirty() ? 'Restore this version? Unsaved changes in this tab will be lost.' : 'Restore this version?';
+        if (await sure(msg, 'Restore')) { await api.restore(S().id, v.id); ctx.reload(); }
       };
       d.appendChild(r); paneHist.appendChild(d);
     });

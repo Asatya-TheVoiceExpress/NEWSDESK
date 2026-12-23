@@ -1,3 +1,4 @@
+import { sure, toast } from './ui.js';
 import { api } from './api.js';
 import { showMenu } from './menus.js';
 
@@ -21,7 +22,7 @@ export async function openLibrary(ctx) {
   const back = document.createElement('div'); back.className = 'de-modal-back';
   back.innerHTML = `<div class="de-modal" style="width:min(1040px,96vw)">
     <div class="de-modal-head"><h3>Library</h3>
-      <input id="lib-q" placeholder="search title / beat / tag / place…" style="flex:1;max-width:340px">
+      <input id="lib-q" placeholder="Search" style="flex:1;max-width:340px">
       <select id="lib-status"><option value="">all</option><option value="draft">draft</option><option value="published">published</option></select>
       <span id="lib-count" class="de-hint"></span>
       <span style="flex:1"></span><button class="de-mini" id="lib-close">close</button></div>
@@ -71,7 +72,7 @@ export async function openLibrary(ctx) {
           { label: it.status === 'published' ? 'Unpublish' : 'Publish',
             fn: async () => { await api.batch({ ids: [it.id], status: it.status === 'published' ? 'draft' : 'published' }); await reload(); } },
           { sep: true },
-          { label: 'Delete', danger: true, fn: async () => { if (confirm(`Delete “${it.title || 'Untitled'}”?`)) { await api.deleteArticle(it.id); sel.delete(it.id); await reload(); } } },
+          { label: 'Delete', danger: true, fn: async () => { if (await sure(`Delete “${it.title || 'Untitled'}”?`)) { await api.deleteArticle(it.id); sel.delete(it.id); await reload(); } } },
         ], e.clientX, e.clientY);
       };
       row.append(cb, t, stt, beat, place); listEl.appendChild(row);
@@ -81,7 +82,7 @@ export async function openLibrary(ctx) {
   function drawBatch() {
     if (!sel.size) { batchEl.hidden = true; return; }
     batchEl.hidden = false;
-    batchEl.innerHTML = `<span class="de-hint">${sel.size} selected →</span>
+    batchEl.innerHTML = `<span class="de-hint">${sel.size} selected</span>
       <select id="b-cat"><option value="">set beat/format…</option><optgroup label="Category">${opt(lk.categories)}</optgroup></select>
       <select id="b-sec"><option value="">set section…</option>${opt(lk.sections)}</select>
       <select id="b-tag"><option value="">add tag…</option>${opt(lk.tags)}</select>
@@ -100,7 +101,7 @@ export async function openLibrary(ctx) {
     $('#b-pub').onclick = async () => { await api.batch({ ids: [...sel], status: 'published' }); await reload(); };
     $('#b-draft').onclick = async () => { await api.batch({ ids: [...sel], status: 'draft' }); await reload(); };
     $('#b-del').onclick = async () => {
-      if (!confirm(`Delete ${sel.size} article(s)? This cannot be undone.`)) return;
+      if (!await sure(`Delete ${sel.size} article${sel.size === 1 ? '' : 's'}? This cannot be undone.`)) return;
       for (const id of [...sel]) await api.deleteArticle(id);
       sel.clear(); await reload();
     };
@@ -110,8 +111,8 @@ export async function openLibrary(ctx) {
   async function openMap() {
     const wrap = $('#lib-map-wrap');
     wrap.hidden = false;
-    wrap.innerHTML = `<div class="de-lib-maphead"><input id="m-place" placeholder="place name (optional)" style="flex:1">
-      <span id="m-coord" class="de-hint">click the map to set a point</span>
+    wrap.innerHTML = `<div class="de-lib-maphead"><input id="m-place" placeholder="Place name" style="flex:1">
+      <span id="m-coord" class="de-hint">No point set</span>
       <button class="de-mini de-primary" id="m-apply">Apply to ${sel.size}</button>
       <button class="de-mini" id="m-close">×</button></div><div id="lib-map" style="height:300px"></div>`;
     const L = await loadLeaflet();
@@ -126,7 +127,7 @@ export async function openLibrary(ctx) {
     setTimeout(() => map.invalidateSize(), 60);
     $('#m-close').onclick = () => { wrap.hidden = true; wrap.innerHTML = ''; };
     $('#m-apply').onclick = async () => {
-      if (lat == null) { alert('Click the map to set a location first.'); return; }
+      if (lat == null) { toast('Click the map to set a location'); return; }
       await api.batch({ ids: [...sel], latitude: lat, longitude: lng, location_name: $('#m-place').value.trim() });
       wrap.hidden = true; wrap.innerHTML = ''; await reload();
     };

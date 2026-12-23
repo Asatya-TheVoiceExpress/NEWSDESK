@@ -3001,6 +3001,53 @@ def delete_comment(cid):
         db.rollback(); return jsonify({'error':str(e)}),500
     finally: db.close()
 
+THUMB_WIDTHS = (480, 1600)
+THUMB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', '_thumbs')
+
+
+@app.route('/thumbs/<int:w>/<path:name>')
+def thumb(w, name):
+    """Cached downscale."""
+    name = os.path.basename(name)
+    src = os.path.join(UPLOAD_FOLDER, name)
+    if w not in THUMB_WIDTHS or not os.path.isfile(src):
+        return jsonify({'error': 'not found'}), 404
+    out_dir = os.path.join(THUMB_DIR, str(w))
+    out = os.path.join(out_dir, os.path.splitext(name)[0] + '.jpg')
+    if not os.path.exists(out) or os.path.getmtime(out) < os.path.getmtime(src):
+        try:
+            from PIL import Image, ImageOps
+            os.makedirs(out_dir, exist_ok=True)
+            with Image.open(src) as im:
+                im = ImageOps.exif_transpose(im)
+                if im.width > w:
+                    im.thumbnail((w, w * 4), Image.LANCZOS)
+                tmp = out + '.tmp'
+                im.convert('RGB').save(tmp, 'JPEG', quality=82, optimize=True, progressive=True)
+                os.replace(tmp, out)
+        except Exception:
+            return send_from_directory(UPLOAD_FOLDER, name)
+    resp = send_file(out, mimetype='image/jpeg')
+    resp.headers['Cache-Control'] = 'public, max-age=2592000'
+    return resp
+
+
+@app.route('/api/letters/public', methods=['GET'])
+def get_public_letters():
+    db = get_db()
+    try:
+        cols = {r[1] for r in db.execute('PRAGMA table_info(letters)')}
+        if 'is_public' not in cols:
+            return jsonify([])
+        out = []
+        for l in db.execute('SELECT id,guest_name,subject,status,created_at FROM letters '
+                            'WHERE is_public=1 ORDER BY created_at DESC').fetchall():
+            msgs = db.execute('SELECT sender,content,created_at FROM letter_messages '
+                              'WHERE letter_id=? ORDER BY created_at', [l['id']]).fetchall()
+            out.append({**dict(l), 'messages': [dict(m) for m in msgs]})
+        return jsonify(out)
+    finally: db.close()
+
 @app.route('/api/letters', methods=['GET'])
 def get_letters():
     uid  = session.get('user_id')
@@ -3198,8 +3245,10 @@ blockquote,figure,figcaption{margin:0;padding:0}
 *,*::before,*::after{box-sizing:border-box}
 
 html{font-size:100%}
+p[data-text-role="verse"]{text-indent:0!important;text-align:left!important;
+  -webkit-hyphens:none;hyphens:none;margin:0 0 1.2em}
 body{
-  font-family:Georgia,"Times New Roman",serif;
+  font-family:Georgia,"Times New Roman","Noto Serif Devanagari",serif;
   font-size:11pt;
   line-height:1.88;
   color:#0d0d0d;
@@ -3619,6 +3668,26 @@ def _void_close(html_str):
     return html_str
 
 
+def _xhtml_fragment(html_str):
+    """HTML -> XHTML."""
+    if not html_str or not html_str.strip():
+        return html_str or ''
+    try:
+        import lxml.html
+        import lxml.etree
+        wrap = lxml.html.fragment_fromstring(html_str, create_parent='div')
+        for el in wrap.iter():
+            if isinstance(el.tag, str):
+                for k in list(el.attrib):
+                    if ':' in k and not k.startswith(('epub:', 'xml:')):
+                        del el.attrib[k]
+        out = lxml.etree.tostring(wrap, method='xml', encoding='unicode')
+        return out[len('<div>'):-len('</div>')] if out.startswith('<div>') else out
+    except Exception as e:
+        print(f'[epub] xhtml cleanup fell back ({e})')
+        return _void_close(html_str).replace('&nbsp;', '&#160;')
+
+
 EPUB_IMG_MAX_PX = 1600
 EPUB_IMG_QUALITY = 82
 EPUB_IMG_MIN_BYTES = 300 * 1024
@@ -3769,11 +3838,11 @@ def build_epub(articles, title, creator, description, language='en', annotations
                 '<!DOCTYPE html>'
                 '<html xmlns="http://www.w3.org/1999/xhtml"'
                 ' xmlns:epub="http://www.idpf.org/2007/ops"'
-                ' xml:lang="' + _h.escape(language) + '">'
+                ' xml:lang="' + _h.escape(language) + '" lang="' + _h.escape(language) + '">'
                 '<head><meta charset="UTF-8"/>'
                 '<title>' + _h.escape(pg_title) + '</title>'
                 '<link rel="stylesheet" type="text/css" href="styles.css"/>'
-                '</head><body>' + body_html + '</body></html>'
+                '</head><body>' + _xhtml_fragment(body_html) + '</body></html>'
             )
 
         n = len(articles)
@@ -3973,8 +4042,8 @@ def build_epub(articles, title, creator, description, language='en', annotations
             '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
             '<dc:identifier id="book-id">urn:uuid:' + book_id + '</dc:identifier>'
             '<dc:title>' + _h.escape(title) + '</dc:title>'
-            '<dc:creator>' + _h.escape(creator or 'The Voice Express') + '</dc:creator>'
-            '<dc:description>' + _h.escape(description) + '</dc:description>'
+            '<dc:creator>' + _h.escape(creator or 'The Voice Express') + '</dc:creator>' +
+            ('<dc:description>' + _h.escape(description) + '</dc:description>' if description.strip() else '') +
             '<dc:language>' + _h.escape(language) + '</dc:language>'
             '<dc:publisher>The Voice Express</dc:publisher>'
             '<dc:date>' + date_str + '</dc:date>'

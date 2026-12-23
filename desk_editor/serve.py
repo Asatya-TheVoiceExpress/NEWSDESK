@@ -37,6 +37,7 @@ import ve.db as _ve_db
 import ve.paths as _ve_paths
 import ve.tags as _ve_tags
 import ve.repo as _ve_repo
+from ve import desk_kit
 
 
 def _load_config():
@@ -147,7 +148,7 @@ VERSION_EVERY_SECONDS = 600
 
 
 def record_version(db, aid, message='edited', force=True):
-    """Snapshot the article. Autosaves (force=False) snapshot at most every 10 minutes."""
+    """Snapshot; autosave max 1/10 min."""
     try:
         if not force:
             last = db.execute("SELECT (julianday('now') - julianday(created_at)) * 86400 AS age "
@@ -347,6 +348,7 @@ def lookups():
                       'as-told-to', 'reporting'],
             'prose_roles': sorted(ve_semantic.PROSE_ROLES),
             'default_author_id': CFG.get('default_author_id'),
+            'apps': desk_kit.app_links(),
         })
     finally:
         db.close()
@@ -1711,7 +1713,7 @@ def rebuild():
 
 if __name__ == '__main__':
     ensure_schema()
-    port = CFG.get('port', 8765)
+    port = desk_kit.port_for('desk_editor', CFG.get('port', 8765))
     print(f'Voice Express Desk Editor -> http://localhost:{port}')
     print(f'  db    : {DB_PATH}')
     print(f'  media : {MEDIA_PATH}')

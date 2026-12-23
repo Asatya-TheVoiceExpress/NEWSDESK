@@ -15,6 +15,7 @@ sys.path.insert(0, ROOT)
 
 import ve_pipeline
 from ve.db import connect
+from ve import desk_kit
 
 
 def _load_config():
@@ -33,9 +34,8 @@ _JOBS: dict[str, dict] = {}
 _LOCK = threading.Lock()
 _ACTIVE: str | None = None
 
-ACTIONS = {'collect': ve_pipeline.collect,
-           'publish': ve_pipeline.publish,
-           'all': ve_pipeline.full}
+ACTIONS = {'publish': ve_pipeline.publish,
+           'upload': ve_pipeline.upload}
 
 
 def _start(action, dry=False):
@@ -78,12 +78,15 @@ def run_action(action):
     if action not in ACTIONS:
         return jsonify({'error': f'unknown action {action}'}), 400
     dry = request.args.get('dry') == '1'
-    if dry and action == 'collect':
-        return jsonify({'error': 'collect has no preview'}), 400
     job, busy = _start(action, dry)
     if job is None:
         return jsonify({'error': busy['error'], 'job_id': busy['id']}), 409
     return jsonify({'job_id': job['id']})
+
+
+@app.route('/api/sites')
+def api_sites():
+    return jsonify(ve_pipeline.site_status())
 
 
 @app.route('/api/jobs/<job_id>')
@@ -165,73 +168,37 @@ def subscribers_csv():
 
 @app.route('/')
 def index():
-    return render_template_string(INDEX_HTML, tools=json.dumps(CFG.get('tools', {})))
+    return render_template_string(INDEX_HTML, tools=json.dumps(CFG.get('tools', {})),
+                                  kit_css=desk_kit.KIT_CSS, theme_js=desk_kit.THEME_JS,
+                                  topbar=desk_kit.topbar('newsroom', 'Newsroom', '<nav class="kit-tabs" id="tabs"></nav>'))
 
 
 INDEX_HTML = r'''<!doctype html><html><head><meta charset="utf-8">
 <title>Newsroom</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-:root{--line:#000;--dim:#555;--bg:#fff;--fg:#000;--panel:#f2f2f2;--ok:#0a6b2e;--bad:#a4161a;--wait:#8a5a00}
-*{box-sizing:border-box}
-body{margin:0;font:13px/1.45 Verdana,Arial,Helvetica,sans-serif;background:var(--bg);color:var(--fg)}
-h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:bold;margin:0}
-header{display:flex;align-items:center;gap:1rem;padding:.5rem 1rem;border-bottom:2px solid var(--line);background:var(--panel)}
-header h1{font-size:1.05rem}
-nav{display:flex;gap:.3rem}
-nav button{border:1px solid var(--line);background:#fff;padding:.3rem .8rem;cursor:pointer;font:inherit;border-radius:0}
-nav button.is-on{background:#000;color:#fff}
-#links{margin-left:auto;display:flex;gap:.4rem;font-size:.74rem}
-a{color:inherit;text-decoration:underline}
-#links a{text-decoration:none}
-#links a:hover{text-decoration:underline}
-main{padding:1rem 1.2rem;max-width:70rem}
-.tb{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.9rem;align-items:center}
-.mini{border:1px solid var(--line);background:#fff;padding:.4rem .9rem;cursor:pointer;font:inherit;font-size:.85rem;border-radius:0}
-.mini.primary{background:#000;color:#fff}
-.mini:disabled{opacity:.45;cursor:not-allowed}
-.hint{color:var(--dim);font-size:.76rem}
-.log{background:#0f1115;color:#d7f5e6;font-family:ui-monospace,Consolas,monospace;font-size:.76rem;
- padding:.7rem .8rem;max-height:52vh;overflow:auto;white-space:pre-wrap;border:1px solid var(--line)}
-.log .step{color:#9fd0ff}
-.log .err{color:#ff9b9b}
-.log .cmd{color:#ffe08a}
-.cards{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:1rem}
-.card{border:1px solid var(--line);padding:.5rem .8rem;min-width:8rem;background:#fff}
-.card b{display:block;font-family:Georgia,serif;font-size:1.4rem;line-height:1.1}
-.card span{font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--dim)}
-.card.alert{background:#fdf0f0}
-table{border-collapse:collapse;width:100%;margin-bottom:1rem;font-size:.82rem}
-th,td{border:1px solid var(--line);padding:.3rem .5rem;text-align:left;vertical-align:top}
-th{background:var(--panel);font-size:.7rem;text-transform:uppercase;letter-spacing:.05em}
-td.num{text-align:right;font-variant-numeric:tabular-nums}
-.bar{background:#000;height:.6rem;display:block}
-.sec{margin:1.4rem 0 .5rem;font-family:Georgia,serif;font-size:1rem;border-bottom:1px solid var(--line);padding-bottom:.2rem}
-.limits{border:1px dashed var(--line);background:var(--panel);padding:.6rem .8rem;font-size:.76rem;margin-bottom:1rem}
-.limits li{margin:.15rem 0}
-.panel{border:2px solid var(--line);background:var(--panel);padding:.7rem .9rem;margin:0 0 .9rem}
-.panel ul{margin:.4rem 0 .7rem 1.1rem;padding:0}
-.panel li{margin:.15rem 0}
-.panel .tb{margin:0}
-.st{font-size:.7rem;padding:.05rem .4rem;border:1px solid var(--line);background:#eee}
-.st.ok{color:var(--ok)} .st.bad{color:var(--bad)} .st.wait{color:var(--wait)}
-@media(prefers-color-scheme:dark){
- :root{--line:#ccc;--dim:#aaa;--bg:#111;--fg:#eee;--panel:#1e1e1e;--ok:#5fc7a0;--bad:#f08a8d;--wait:#e3b255}
- .panel{background:#1e1e1e}
- nav button,.mini,.card,td,th{background:#161616;color:#eee;border-color:#ccc}
- th{background:#1e1e1e}
- nav button.is-on,.mini.primary{background:#eee;color:#111}
- .card.alert{background:#2e1a1c}
- .st{background:#222;color:#ddd}
- .bar{background:#eee}
-}
+<script>{{ theme_js|safe }}</script>
+<style>{{ kit_css|safe }}
+main{padding:1.2rem 1.4rem;max-width:72rem}
+.tb{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;align-items:center}
+.cards{display:flex;flex-wrap:wrap;gap:0;margin-bottom:1.4rem;border:var(--rt)}
+.card{padding:.6rem 1rem;min-width:9rem;border-right:var(--rt)}
+.card b{display:block;font-family:var(--fm);font-size:1.4rem;line-height:1.2;font-weight:400}
+.card span{color:var(--g600)}
+.card.alert b{color:var(--bad)}
+.card a{display:block;margin-top:.2rem}
+table{margin-bottom:1rem}
+.bar{background:var(--ink);height:.5rem;display:block}
+.sec{margin:1.6rem 0 .5rem;font-size:1.05rem;border-bottom:var(--rule);padding-bottom:.25rem}
+details.limits{border:var(--rt);padding:.4rem .8rem;margin-bottom:1rem;color:var(--g700)}
+details.limits summary{cursor:pointer;color:var(--g600)}
+.panel{border:var(--rule);box-shadow:var(--sh);padding:.8rem 1rem;margin:0 0 1rem}
+.panel h3{font-size:1rem;margin-bottom:.4rem}
+.panel table{margin:.2rem 0 .8rem}
+.sites{margin:0 0 1rem}
+.sites td.bad{color:var(--bad)}
 </style></head>
-<body>
-<header>
-  <h1>NEWSROOM</h1>
-  <nav id="tabs"></nav>
-  <div id="links"></div>
-</header>
+<body class="desk">
+{{ topbar|safe }}
 <main id="view"></main>
 <script>
 const TOOLS = {{ tools|safe }};
@@ -243,7 +210,7 @@ const fmt = d => { if(!d) return ''; const t=new Date(d); return isNaN(t)?String
 
 let TAB='run', poll=null, seen=0, jobId=null;
 
-function drawLinks(){
+function drawLinks(){ return;
   const box=$('#links'); box.textContent='';
   const names={desk_editor:'Desk Editor',social_manager:'Social Manager',columnroom:'Columnroom',dtp:'dtp'};
   Object.entries(TOOLS).forEach(([k,url])=>{
@@ -253,7 +220,7 @@ function drawLinks(){
 }
 function drawTabs(){
   const box=$('#tabs'); box.textContent='';
-  [['run','Run'],['analytics','Analytics'],['queues','Waiting on you']].forEach(([k,label])=>{
+  [['run','Run'],['queues','Queues'],['analytics','Analytics']].forEach(([k,label])=>{
     const b=el('button',TAB===k?'is-on':'',label);
     b.onclick=()=>{ TAB=k; drawTabs(); draw(); };
     box.appendChild(b);
@@ -263,25 +230,21 @@ function drawTabs(){
 function runView(){
   const v=$('#view'); v.textContent='';
   const tb=el('div','tb');
-  const mk=(id,label,cls)=>{ const b=el('button','mini'+(cls?' '+cls:''),label); b.id=id; tb.appendChild(b); return b; };
-  const bC=mk('bC','⇩ Collect reader input');
-  const bP=mk('bP','⇪ Publish to both sites','primary');
-  const bA=mk('bA','↻ Full cycle');
+  const mk=(id,label,cls)=>{ const b=el('button',cls||'',label); b.id=id; tb.appendChild(b); return b; };
+  const bP=mk('bP','Push to sites','primary');
+  const bU=mk('bU','Upload sites');
   const status=el('span','hint'); tb.appendChild(status);
   v.appendChild(tb);
-  v.appendChild(el('p','hint',
-    'Collect pulls comments, letters, likes, subscribers, activity and ebook requests out of the shared Sheet. '
-  + 'Publish builds artifacts, pushes moderation decisions back to the Sheet, then rebuilds the emag and the Newsstand — in that order.'));
-  v.appendChild(el('p','hint','Collect reads from the Sheet (it only flags imported letters and ebook results there). Publish and Full cycle show a preview first.'));
+  const sites=el('div','sites'); sites.id='sites'; v.appendChild(sites); drawSites();
   const panel=el('div','panel'); panel.id='panel'; panel.hidden=true; v.appendChild(panel);
   const log=el('div','log'); log.id='log'; log.hidden=true; v.appendChild(log);
 
-  const all=[bC,bP,bA];
+  const all=[bP,bU];
   const start = async (action,dry)=>{
     all.forEach(b=>b.disabled=true);
     panel.hidden=true; panel.textContent='';
     log.hidden=false; log.textContent=''; seen=0;
-    status.textContent='starting…';
+    status.textContent='Starting…';
     try{
       const r=await j('/api/run/'+action+(dry?'?dry=1':''),{method:'POST'});
       if(r.error){ status.textContent=r.error; all.forEach(b=>b.disabled=false); return; }
@@ -292,25 +255,42 @@ function runView(){
   const preview = (action,d)=>{
     panel.textContent=''; panel.hidden=false;
     const res=d.result||{}, c=res.counts;
-    if(!c){ panel.appendChild(el('p',null,'The preview failed — nothing was changed. See the log below.')); return; }
+    if(action==='upload'){
+      const S=res.sites||[];
+      panel.appendChild(el('h3',null,'Upload sites'));
+      panel.appendChild(table(['Site','Changed files','Commits waiting','Too big'],
+        S.map(x=>[x.name,{n:x.changed},{n:x.ahead},(x.too_big||[]).length?x.too_big.join(', '):'—'])));
+      if(!S.some(x=>x.changed||x.ahead)){ panel.appendChild(el('p','hint','Nothing to upload')); return; }
+      return confirmRow(action);
+    }
+    if(!c){ panel.appendChild(el('p',null,'Preview failed. Nothing was changed.')); return; }
     const st=o=>Object.keys(o||{}).length?Object.entries(o).map(([k,n])=>n+' '+(k||'(none)')).join(', '):'none';
-    panel.appendChild(el('b',null,(action==='all'?'Full cycle':'Publish')+' — this will:'));
-    const ul=el('ul');
-    [`Send ${num(c.would_mail)} ebook email(s) to readers`,
-     `Delete ${num(c.would_prune)} old reader ebook(s) and their files`,
-     `Write ${num(c.sheet_writes)} update(s) to the Sheet`,
-     `Rebuild the emag and the Newsstand (writes files in both site folders)`].forEach(t=>ul.appendChild(el('li',null,t)));
-    panel.appendChild(ul);
-    panel.appendChild(el('p','hint',`Queues now — ebook requests: ${st(c.ebook_requests)}; comments: ${st(c.comments)}; newsletter subscribers: ${num(c.newsletter_subscribers)}.`+(action==='all'?' Full cycle also runs Collect first.':'')));
+    panel.appendChild(el('h3',null,'Push to sites'));
+    panel.appendChild(table(['Step','Count'],[
+      ['Reader ebooks deleted',{n:c.would_prune}],
+      ['Rebuild emag and Newsstand','yes']]));
+    panel.appendChild(el('p','hint',`Ebook requests: ${st(c.ebook_requests)} · Comments: ${st(c.comments)} · Subscribers: ${num(c.newsletter_subscribers)}`));
+    confirmRow(action);
+  };
+  const confirmRow = action=>{
     const row=el('div','tb');
-    const ok=el('button','mini primary','Confirm'); ok.id='bConfirm';
-    const no=el('button','mini','Cancel'); no.id='bCancel';
+    const ok=el('button','primary','Run'); ok.id='bConfirm';
+    const no=el('button',null,'Cancel'); no.id='bCancel';
     ok.onclick=()=>{ start(action,false); };
-    no.onclick=()=>{ panel.hidden=true; panel.textContent=''; status.textContent='cancelled — nothing was run'; };
+    no.onclick=()=>{ panel.hidden=true; panel.textContent=''; status.textContent='Cancelled'; };
     row.appendChild(ok); row.appendChild(no); panel.appendChild(row);
   };
-  bC.onclick=()=>start('collect',false); bP.onclick=()=>start('publish',true); bA.onclick=()=>start('all',true);
-  if(jobId) watch(status,[bC,bP,bA]);
+  bP.onclick=()=>start('publish',true);
+  bU.onclick=()=>start('upload',true);
+  if(jobId) watch(status,all);
+}
+async function drawSites(){
+  const box=$('#sites'); if(!box) return;
+  let S; try{ S=await j('/api/sites'); }catch(e){ return; }
+  box.textContent='';
+  const t=table(['Site','Changed files','Commits waiting','Last upload'],
+    S.map(x=>x.ok?[x.name,{n:x.changed},{n:x.ahead},fmt(x.last_at)]:[x.name,'not a git repo','','']));
+  box.appendChild(t);
 }
 function watch(status,btns,onDone){
   clearInterval(poll);
@@ -326,11 +306,12 @@ function watch(status,btns,onDone){
       const s=el('span',cls,line+'\n'); box.appendChild(s);
     });
     if(atEnd) box.scrollTop=box.scrollHeight;
-    if(status) status.textContent = d.status==='running' ? 'running…'
-      : d.status==='done' ? 'done' : 'finished with errors';
+    if(status) status.textContent = d.status==='running' ? 'Running…'
+      : d.status==='done' ? 'Done' : 'Finished with errors';
     if(d.status!=='running'){
       clearInterval(poll); poll=null; jobId=null;
       (btns||[]).forEach(b=>b.disabled=false);
+      drawSites();
       if(onDone) onDone(d);
     }
   },900);
@@ -349,18 +330,18 @@ async function analyticsView(){
   });
   v.appendChild(cards);
 
-  const lim=el('div','limits');
-  lim.appendChild(el('b',null,'What these numbers can and cannot tell you'));
+  const lim=el('details','limits');
+  lim.appendChild(el('summary',null,'Limits of this data'));
   const ul=el('ul'); (d.limits||[]).forEach(t=>ul.appendChild(el('li',null,t))); lim.appendChild(ul);
   v.appendChild(lim);
 
   const A=d.activity||{};
-  v.appendChild(el('h3','sec','Newsstand activity — last 90 days'));
-  if(!(A.by_kind||[]).length){ v.appendChild(el('p','hint','No activity recorded in this window.')); }
+  v.appendChild(el('h3','sec','Newsstand activity · 90 days'));
+  if(!(A.by_kind||[]).length){ v.appendChild(el('p','hint','No activity')); }
   else{
     v.appendChild(table(['Event','Count'], A.by_kind.map(r=>[r.kind,{n:r.n}])));
     if((A.by_day||[]).length) v.appendChild(spark(A.by_day));
-    v.appendChild(el('p','hint',`Distinct signed-in readers in window: ${num(A.readers)}`));
+    v.appendChild(el('p','hint',`Signed-in readers: ${num(A.readers)}`));
   }
   if((A.top_titles||[]).length){
     v.appendChild(el('h3','sec','Most opened'));
@@ -372,11 +353,11 @@ async function analyticsView(){
       A.revenue.map(r=>[r.via,r.currency||'',{n:r.taps},{n:(r.total||0)}])));
   }
   if((d.top_commented||[]).length){
-    v.appendChild(el('h3','sec','Most discussed articles'));
+    v.appendChild(el('h3','sec','Most discussed'));
     v.appendChild(table(['Article','Comments'], d.top_commented.map(r=>[r.title,{n:r.n}])));
   }
   if((d.top_liked||[]).length){
-    v.appendChild(el('h3','sec','Most liked articles'));
+    v.appendChild(el('h3','sec','Most liked'));
     v.appendChild(table(['Article','Likes'], d.top_liked.map(r=>[r.title,{n:r.n}])));
   }
 }
@@ -412,32 +393,29 @@ async function queuesView(){
    ['Letters unanswered',(d.letters||[]).length,sm],
    ['Ebooks failed',(d.ebooks||[]).filter(e=>e.status==='failed').length,null]].forEach(([k,n,url])=>{
     const c=el('div','card'+(n?' alert':'')); c.appendChild(el('b',null,num(n))); c.appendChild(el('span',null,k));
-    if(url&&n){ const a=el('a',null,'open →'); a.href=url; a.target='_blank'; a.style.fontSize='.7rem'; c.appendChild(a); }
+    if(url&&n){ const a=el('a',null,'Open'); a.href=url; a.target='_blank'; c.appendChild(a); }
     cards.appendChild(c);
   });
   v.appendChild(cards);
 
-  v.appendChild(el('h3','sec','Comments awaiting review'));
-  if(!(d.comments||[]).length) v.appendChild(el('p','hint','Nothing pending.'));
+  v.appendChild(el('h3','sec','Comments to review'));
+  if(!(d.comments||[]).length) v.appendChild(el('p','hint','None'));
   else v.appendChild(table(['Who','Article','Comment','When'],
     d.comments.map(c=>[c.display_name,c.article||'—',c.excerpt,fmt(c.created_at)])));
 
-  v.appendChild(el('h3','sec','Letters with no reply yet'));
-  if(!(d.letters||[]).length) v.appendChild(el('p','hint','All answered.'));
+  v.appendChild(el('h3','sec','Letters unanswered'));
+  if(!(d.letters||[]).length) v.appendChild(el('p','hint','None'));
   else v.appendChild(table(['Who','Subject','When'],
     d.letters.map(l=>[l.guest_name,l.subject,fmt(l.created_at)])));
-  v.appendChild(el('p','hint','Reply in Social Manager, then Publish — a reply only reaches the reader after a publish.'));
 
   v.appendChild(el('h3','sec','Ebook requests'));
-  if(!(d.ebooks||[]).length) v.appendChild(el('p','hint','No requests.'));
+  if(!(d.ebooks||[]).length) v.appendChild(el('p','hint','None'));
   else v.appendChild(table(['Title','Requested by','Status','Note'],
     d.ebooks.map(e=>[e.title,e.requester_name||e.username||'—',e.status,e.error||''])));
 
   v.appendChild(el('h3','sec','Newsletter subscribers'));
-  const p=el('p','hint');
-  p.textContent='Nothing in this repo sends email, so a subscription is currently an unfulfilled promise. Export the list to send from elsewhere — or stop collecting them. ';
-  const a=el('a',null,'Download CSV'); a.href='/api/subscribers.csv'; p.appendChild(a);
-  v.appendChild(p);
+  const a=el('a','btn','Download CSV'); a.href='/api/subscribers.csv';
+  v.appendChild(a);
 }
 
 function draw(){ if(TAB==='run') runView(); else if(TAB==='analytics') analyticsView(); else queuesView(); }
@@ -447,6 +425,6 @@ drawLinks(); drawTabs(); draw();
 
 
 if __name__ == '__main__':
-    port = int(os.environ.get('NEWSROOM_PORT') or CFG.get('port', 8790))
+    port = int(os.environ.get('NEWSROOM_PORT') or desk_kit.port_for('newsroom', CFG.get('port', 8790)))
     print(f'Newsroom -> http://localhost:{port}')
     app.run(port=port, threaded=True)

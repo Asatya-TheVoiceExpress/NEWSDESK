@@ -15,19 +15,16 @@ from tkinter import ttk, messagebox
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
+sys.path.insert(0, BASE)
+from ve.desk_kit import port_for
+
 TOOLS = [
-    ('Newsroom',       os.path.join('newsroom', 'serve.py'),       8790,
-     'Collect reader data, publish to both sites, analytics'),
-    ('Desk Editor',    os.path.join('desk_editor', 'serve.py'),    8787,
-     'Articles, authors, taxonomy, pages, config'),
-    ('Social Manager', os.path.join('social_manager', 'serve.py'), 8788,
-     'Users, comment moderation, letters'),
-    ('Columnroom',     os.path.join('columnroom', 'serve.py'),     8789,
-     'Column entries, timelines, templates'),
-    ('dtp',            'dtp.py',                                    8797,
-     'Page layout and publication design'),
-    ('Reader site',    'app.py',                                    5000,
-     "app.py -- what office wifi visitors read"),
+    ('Desk Editor',    os.path.join('desk_editor', 'serve.py'),    port_for('desk_editor', 8787)),
+    ('Columnroom',     os.path.join('columnroom', 'serve.py'),     port_for('columnroom', 8789)),
+    ('Social Manager', os.path.join('social_manager', 'serve.py'), port_for('social_manager', 8788)),
+    ('Newsroom',       os.path.join('newsroom', 'serve.py'),       port_for('newsroom', 8790)),
+    ('Layout',         'dtp.py',                                    port_for('dtp', 8797)),
+    ('Reader site',    'app.py',                                    port_for('site', 5000)),
 ]
 
 POLL_MS = 1500
@@ -59,39 +56,32 @@ class Office(tk.Tk):
         except tk.TclError:
             pass
         style.configure('TButton', padding=(10, 4))
-        style.configure('Head.TLabel', font=('Georgia', 15, 'bold'))
-        style.configure('Sub.TLabel', foreground='#555')
-        style.configure('Tool.TLabel', font=('Verdana', 10, 'bold'))
-        style.configure('Blurb.TLabel', foreground='#555', font=('Verdana', 8))
+        style.configure('Head.TLabel', font=('Georgia', 14, 'bold'))
+        style.configure('Tool.TLabel', font=('TkDefaultFont', 10))
+        style.configure('Dim.TLabel', foreground='#555')
+        style.configure('Port.TLabel', foreground='#555', font=('TkFixedFont', 9))
 
-        head = ttk.Frame(self, padding=(14, 12, 14, 6))
+        head = ttk.Frame(self, padding=(14, 12, 14, 8))
         head.pack(fill='x')
-        ttk.Label(head, text='THE VOICE EXPRESS', style='Head.TLabel').pack(anchor='w')
-        ttk.Label(head, text='Office tools — start what you need, then work in the browser.',
-                  style='Sub.TLabel').pack(anchor='w')
-
-        bar = ttk.Frame(self, padding=(14, 0, 14, 8))
-        bar.pack(fill='x')
-        ttk.Button(bar, text='Start everything', command=self.start_all).pack(side='left')
-        ttk.Button(bar, text='Stop everything', command=self.stop_all).pack(side='left', padx=(6, 0))
-        ttk.Separator(bar, orient='vertical').pack(side='left', fill='y', padx=10)
-        ttk.Button(bar, text='⇩ Collect', command=lambda: self.pipeline('collect')).pack(side='left')
-        ttk.Button(bar, text='⇪ Publish', command=lambda: self.pipeline('publish')).pack(side='left', padx=(6, 0))
+        ttk.Label(head, text='The Voice Express', style='Head.TLabel').pack(side='left')
+        ttk.Button(head, text='Push to sites', command=lambda: self.pipeline('publish')).pack(side='right')
+        ttk.Separator(head, orient='vertical').pack(side='right', fill='y', padx=10)
+        ttk.Button(head, text='Stop all', command=self.stop_all).pack(side='right')
+        ttk.Button(head, text='Start all', command=self.start_all).pack(side='right', padx=(0, 6))
+        ttk.Separator(self, orient='horizontal').pack(fill='x', padx=14, pady=(0, 6))
 
         grid = ttk.Frame(self, padding=(14, 0, 14, 8))
         grid.pack(fill='x')
         grid.columnconfigure(1, weight=1)
-        for i, (name, script, port, blurb) in enumerate(TOOLS):
+        for i, (name, script, port) in enumerate(TOOLS):
             dot = tk.Canvas(grid, width=14, height=14, highlightthickness=0, bd=0)
             oval = dot.create_oval(3, 3, 12, 12, fill='#c9ccd2', outline='')
             dot.grid(row=i, column=0, padx=(0, 8), pady=5)
 
-            text = ttk.Frame(grid)
-            text.grid(row=i, column=1, sticky='w')
-            ttk.Label(text, text=name, style='Tool.TLabel').pack(anchor='w')
-            ttk.Label(text, text=f'{blurb}  ·  :{port}', style='Blurb.TLabel').pack(anchor='w')
+            ttk.Label(grid, text=name, style='Tool.TLabel').grid(row=i, column=1, sticky='w')
+            ttk.Label(grid, text=f':{port}', style='Port.TLabel').grid(row=i, column=6, padx=(8, 0))
 
-            state = ttk.Label(grid, text='stopped', style='Blurb.TLabel', width=10)
+            state = ttk.Label(grid, text='Stopped', style='Dim.TLabel', width=10)
             state.grid(row=i, column=2, padx=6)
 
             btn_start = ttk.Button(grid, text='Start', width=7,
@@ -111,9 +101,9 @@ class Office(tk.Tk):
         ttk.Separator(self, orient='horizontal').pack(fill='x', padx=14, pady=(2, 6))
         logwrap = ttk.Frame(self, padding=(14, 0, 14, 10))
         logwrap.pack(fill='both', expand=True)
-        ttk.Label(logwrap, text='Log', style='Blurb.TLabel').pack(anchor='w')
-        self.log = tk.Text(logwrap, height=10, wrap='word', bg='#0f1115', fg='#d7f5e6',
-                           insertbackground='#d7f5e6', relief='flat',
+        ttk.Label(logwrap, text='Log', style='Dim.TLabel').pack(anchor='w')
+        self.log = tk.Text(logwrap, height=10, wrap='word', bg='#f2f2f0', fg='#0a0a0a',
+                           insertbackground='#0a0a0a', relief='flat',
                            font=('Consolas', 9), padx=8, pady=6)
         self.log.pack(fill='both', expand=True, side='left')
         sb = ttk.Scrollbar(logwrap, command=self.log.yview)
@@ -144,11 +134,11 @@ class Office(tk.Tk):
             up = port_open(r['port'])
             mine = name in self.procs and self.procs[name].poll() is None
             if up:
-                label, colour = ('running', '#1a9e5c') if mine else ('running*', '#b8860b')
+                label, colour = ('Running', '#2f6b4f') if mine else ('Running', '#8a6a12')
             else:
-                label, colour = 'stopped', '#c9ccd2'
+                label, colour = 'Stopped', '#c9ccd2'
                 if mine:
-                    label, colour = 'starting…', '#b8860b'
+                    label, colour = 'Starting…', '#8a6a12'
             r['state'].configure(text=label)
             r['dot'].itemconfigure(r['oval'], fill=colour)
             r['start'].configure(state='disabled' if up else 'normal')
@@ -230,18 +220,14 @@ class Office(tk.Tk):
 
     def _confirm_publish(self, counts):
         if counts:
-            text = (f"Publishing will:\n\n"
-                    f"  - email {counts.get('would_mail', 0)} ebook request(s)\n"
-                    f"  - delete {counts.get('would_prune', 0)} reader ebook(s)\n"
-                    f"  - write {counts.get('sheet_writes', 0)} update(s) to the live Sheet\n\n"
-                    f"Continue?")
+            text = f"Reader ebooks deleted: {counts.get('would_prune', 0)}"
         else:
-            text = 'The preview could not be read. Publish anyway?'
+            text = 'Preview unavailable. Push anyway?'
         answer = {}
         done = threading.Event()
 
         def ask():
-            answer['ok'] = messagebox.askokcancel('Publish', text)
+            answer['ok'] = messagebox.askokcancel('Push to sites', text)
             done.set()
 
         self.after(0, ask)
@@ -250,7 +236,7 @@ class Office(tk.Tk):
 
     def pipeline(self, action):
         if getattr(self, '_pipe_busy', False):
-            self.say('a pipeline run is already going -- wait for it to finish')
+            self.say('Already running')
             return
         self._pipe_busy = True
         self.say(f'--- {action} ---')
@@ -260,10 +246,10 @@ class Office(tk.Tk):
                 if action == 'publish':
                     code, lines = self._run_pipeline(['publish', '--dry-run'])
                     if code != 0:
-                        self.say('publish preview failed -- nothing was run')
+                        self.say('Preview failed. Nothing ran.')
                         return
                     if not self._confirm_publish(self._dry_counts(lines)):
-                        self.say('publish cancelled -- nothing was run')
+                        self.say('Cancelled')
                         return
                 self._run_pipeline([action])
             except Exception as e:
@@ -275,7 +261,7 @@ class Office(tk.Tk):
 
     def _on_close(self):
         if self.procs and not messagebox.askokcancel(
-                'Quit', 'Stop the tools started here and quit?'):
+                'Quit', 'Stop the tools started here?'):
             return
         self.stop_all()
         self.destroy()

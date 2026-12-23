@@ -1,3 +1,4 @@
+import { ask, sure, toast } from './ui.js';
 import { api } from './api.js';
 
 const CADENCES = ['daily', 'weekly', 'monthly', 'custom'];
@@ -42,7 +43,7 @@ export async function openSpecialsBoard(onChange) {
     head.style.marginBottom = '.4rem';
     const hint = document.createElement('div'); hint.className = 'de-hint';
     hint.style.marginBottom = '.5rem';
-    hint.textContent = 'Applied by the next maintenance rebuild. Leaving these alone never touches an already-built PDF.';
+    hint.textContent = 'Applies on the next rebuild';
     wrap.append(head, hint);
     let enh;
     try { enh = await api.pdfEnhancementGet(targetType, targetKey); }
@@ -50,7 +51,7 @@ export async function openSpecialsBoard(onChange) {
 
     const tocRow = document.createElement('label'); tocRow.className = 'de-hint'; tocRow.style.display = 'block'; tocRow.style.margin = '.3rem 0';
     const tocCb = document.createElement('input'); tocCb.type = 'checkbox'; tocCb.checked = !!enh.toc;
-    tocRow.append(tocCb, ' Table of contents / issue index');
+    tocRow.append(tocCb, ' Contents page');
 
     const pnRow = document.createElement('label'); pnRow.className = 'de-hint'; pnRow.style.display = 'block'; pnRow.style.margin = '.3rem 0 .6rem';
     const pnCb = document.createElement('input'); pnCb.type = 'checkbox'; pnCb.checked = enh.page_numbers !== false;
@@ -74,7 +75,7 @@ export async function openSpecialsBoard(onChange) {
   function imagePicker(getUrl, setUrl) {
     const wrap = document.createElement('div'); wrap.className = 'de-field'; wrap.innerHTML = '<label>Cover image</label>';
     const slot = document.createElement('div'); slot.className = 'de-hero';
-    const path = document.createElement('input'); path.placeholder = 'or paste a /static/uploads/… path'; path.style.marginTop = '.4rem';
+    const path = document.createElement('input'); path.placeholder = '/static/uploads/…'; path.style.marginTop = '.4rem';
     const draw = () => {
       const v = getUrl() || '';
       slot.innerHTML = v ? `<img src="${v}"><button class="de-hero-x" type="button" title="Remove">×</button>`
@@ -126,7 +127,7 @@ export async function openSpecialsBoard(onChange) {
     function drawList() {
       list.innerHTML = '';
       const addBtn = btn('+ New column', 'de-mini de-primary', async () => {
-        const title = prompt('Column title'); if (!title) return;
+        const title = await ask('Column title'); if (!title) return;
         const r = await api.columnCreate({ title });
         columns = await api.columns();
         curColumn = columns.find(c => c.id === r.id);
@@ -134,9 +135,6 @@ export async function openSpecialsBoard(onChange) {
       });
       addBtn.style.width = '100%'; addBtn.style.marginBottom = '.6rem';
       list.appendChild(addBtn);
-      const hint = document.createElement('div'); hint.className = 'de-hint'; hint.style.marginBottom = '.6rem';
-      hint.textContent = 'Entries (dated posts) are edited in Columnroom, the standalone app.';
-      list.appendChild(hint);
       columns.forEach(c => {
         const row = document.createElement('div'); row.className = 'de-mi' + (curColumn && curColumn.id === c.id ? ' is-active' : '');
         row.innerHTML = `<b>${esc(c.title)}</b><br><small style="color:var(--de-dim)">${c.status} · ${c.cadence} · ${c.entry_count} entr${c.entry_count === 1 ? 'y' : 'ies'}</small>`;
@@ -147,7 +145,7 @@ export async function openSpecialsBoard(onChange) {
 
     async function drawColumnEdit() {
       edit.innerHTML = '';
-      if (!curColumn) { edit.innerHTML = '<div class="de-hint">Select or create a column.</div>'; return; }
+      if (!curColumn) { edit.innerHTML = '<div class="de-hint">No column selected</div>'; return; }
       const full = await api.columnGet(curColumn.slug);
       Object.assign(curColumn, full);
 
@@ -192,7 +190,7 @@ export async function openSpecialsBoard(onChange) {
         setTimeout(() => { saveBtn.textContent = 'Save column'; }, 1400);
       });
       const delBtn = btn('Delete column', 'de-mini', async () => {
-        if (!confirm(`Delete column "${curColumn.title}" and all its entries?`)) return;
+        if (!await sure(`Delete column "${curColumn.title}" and all its entries?`)) return;
         await api.columnDelete(curColumn.id);
         columns = await api.columns(); curColumn = null;
         onChange && onChange(); drawList(); drawColumnEdit();
@@ -204,7 +202,7 @@ export async function openSpecialsBoard(onChange) {
 
       const hr = document.createElement('hr'); hr.style.cssText = 'margin:1.2rem 0;border:none;border-top:1px solid var(--de-line)';
       const entHint = document.createElement('div'); entHint.className = 'de-hint';
-      entHint.textContent = `${curColumn.entry_count} entr${curColumn.entry_count === 1 ? 'y' : 'ies'} — manage in Columnroom (separate app).`;
+      entHint.textContent = `${curColumn.entry_count} entr${curColumn.entry_count === 1 ? 'y' : 'ies'} · edit in Columnroom`;
       edit.append(hr, entHint);
     }
 
@@ -236,9 +234,9 @@ export async function openSpecialsBoard(onChange) {
 
     function drawUpload() {
       edit.innerHTML = '';
-      const h = document.createElement('h4'); h.textContent = 'Upload a special publication'; h.style.marginTop = '0';
+      const h = document.createElement('h4'); h.textContent = 'Upload publication'; h.style.marginTop = '0';
       const hint = document.createElement('div'); hint.className = 'de-hint'; hint.style.marginBottom = '.6rem';
-      hint.textContent = 'A complete, already-formatted PDF (or ebook) — put it straight on the Newsstand, no article composition needed.';
+      hint.textContent = 'Finished PDF for the Newsstand';
       const fileInp = document.createElement('input'); fileInp.type = 'file'; fileInp.accept = '.pdf';
       const state = { title: '', description: '', cover_url: '', is_visible: 1, price_min: 0, price_max: 500, price_suggested: 0, currency: 'INR', cover: null };
       edit.append(h, hint, fileInp,
@@ -256,7 +254,7 @@ export async function openSpecialsBoard(onChange) {
       edit.appendChild(priceRow);
 
       const upBtn = btn('Upload', 'de-mini de-primary', async () => {
-        if (!fileInp.files[0]) { alert('Pick a PDF file first'); return; }
+        if (!fileInp.files[0]) { toast('Choose a PDF first'); return; }
         upBtn.textContent = 'Uploading…';
         try {
           const r = await api.publicationUpload(fileInp.files[0], {
@@ -277,7 +275,7 @@ export async function openSpecialsBoard(onChange) {
 
     async function drawEdit() {
       edit.innerHTML = '';
-      if (!cur) { edit.innerHTML = '<div class="de-hint">Select a publication, or upload a new one.</div>'; return; }
+      if (!cur) { edit.innerHTML = '<div class="de-hint">No publication selected</div>'; return; }
       edit.append(
         field('Title', () => cur.title, v => cur.title = v),
         field('Description', () => cur.description, v => cur.description = v, { area: true }),
@@ -306,13 +304,11 @@ export async function openSpecialsBoard(onChange) {
       const feat = document.createElement('label'); feat.className = 'de-hint'; feat.style.display = 'block'; feat.style.margin = '0 0 .2rem';
       const featCb = document.createElement('input'); featCb.type = 'checkbox'; featCb.checked = !!cur.is_featured;
       featCb.onchange = () => cur.is_featured = featCb.checked ? 1 : 0;
-      feat.append(featCb, ' Featured — keep permanently');
+      feat.append(featCb, ' Featured');
       edit.appendChild(feat);
       const featHint = document.createElement('div'); featHint.className = 'de-hint';
       featHint.style.cssText = 'margin:0 0 .8rem;padding-left:1.2rem;opacity:.75';
-      featHint.textContent = cur.pub_type === 'epub'
-        ? 'Reader-built ebooks are pruned after 30 days unless featured.'
-        : 'Promotes it on the shelf, and exempts it from any pruning.';
+      featHint.textContent = cur.pub_type === 'epub' ? 'Kept past the 30-day prune' : 'Shown first on the shelf, never pruned';
       edit.appendChild(featHint);
 
       const saveBtn = btn('Save', 'de-mini de-primary', async () => {
@@ -327,12 +323,12 @@ export async function openSpecialsBoard(onChange) {
       const iconBtn = btn('Generate icon', 'de-mini', async () => {
         iconBtn.textContent = 'Generating…';
         try { const r = await api.publicationIcon(cur.id); cur.cover_image = r.cover_image; drawEdit(); }
-        catch (e) { alert('Icon generation failed: ' + e.message); iconBtn.textContent = 'Generate icon'; }
+        catch (e) { toast('Icon not generated: ' + e.message); iconBtn.textContent = 'Generate icon'; }
       });
       const dlBtn = document.createElement('a'); dlBtn.className = 'de-mini'; dlBtn.textContent = 'Download';
       dlBtn.href = `/static/publications/${cur.filename}`; dlBtn.target = '_blank';
       const delBtn = btn('Delete', 'de-mini', async () => {
-        if (!confirm(`Delete "${cur.title}"? This removes the file too.`)) return;
+        if (!await sure(`Delete "${cur.title}" and its file?`)) return;
         await api.publicationDelete(cur.id);
         pubs = await api.publications(); cur = null;
         onChange && onChange(); drawList(); drawEdit();
@@ -375,7 +371,7 @@ export async function openSpecialsBoard(onChange) {
 
     function drawList() {
       list.innerHTML = '';
-      if (!months.length) { list.innerHTML = '<div class="de-hint">No published-article months yet.</div>'; return; }
+      if (!months.length) { list.innerHTML = '<div class="de-hint">No months</div>'; return; }
       months.forEach(ym => {
         const row = document.createElement('div'); row.className = 'de-mi' + (cur === ym ? ' is-active' : '');
         row.innerHTML = `<b>${esc(ym)}</b>`;
@@ -386,7 +382,7 @@ export async function openSpecialsBoard(onChange) {
 
     async function drawEdit() {
       edit.innerHTML = '';
-      if (!cur) { edit.innerHTML = '<div class="de-hint">Select a month to set that issue\'s broadsheet enhancements.</div>'; return; }
+      if (!cur) { edit.innerHTML = '<div class="de-hint">No month selected</div>'; return; }
       const h = document.createElement('h4'); h.textContent = `Broadsheet — ${cur}`; h.style.marginTop = '0';
       edit.append(h, await enhancementPanel('broadsheet', cur));
     }

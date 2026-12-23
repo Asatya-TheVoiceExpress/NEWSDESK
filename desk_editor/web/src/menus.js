@@ -1,3 +1,4 @@
+import { ask, keepSelection } from './ui.js';
 import { BLOCKS, PROSE_ROLES } from './blocks.js';
 
 const $ = (id) => document.getElementById(id);
@@ -41,12 +42,18 @@ export function initMenus(editor, ctx) {
     const r = editor.range(); const b = r ? r.getBoundingClientRect() : { left: 200, bottom: 200 };
     return { x: b.left, y: b.bottom + 6 };
   }
+  async function attributed(kind, label) {
+    const back = keepSelection();
+    const a = await ask(label);
+    editor.canvas.focus(); back();
+    editor.convertSelectionTo(kind, a);
+  }
   function openQuoteMenu() {
     const { x, y } = lastRectXY();
     buildMenu(ctxm, [
       { label: 'Make pull quote', fn: () => editor.convertSelectionTo('pull-quote') },
-      { label: 'Make field quote', fn: () => { const a = prompt('Source'); editor.convertSelectionTo('field-quote', a); } },
-      { label: 'Make spoken quote', fn: () => { const a = prompt('Speaker'); editor.convertSelectionTo('spoken-quote', a); } },
+      { label: 'Make field quote', fn: () => attributed('field-quote', 'Source') },
+      { label: 'Make spoken quote', fn: () => attributed('spoken-quote', 'Speaker') },
     ]);
     place(ctxm, x, y);
   }
@@ -98,8 +105,8 @@ export function initMenus(editor, ctx) {
     if (hasSel) {
       items.push({ subLabel: 'Make from selection' });
       items.push({ label: 'Pull quote', fn: () => editor.convertSelectionTo('pull-quote') });
-      items.push({ label: 'Field quote', fn: () => { const a = prompt('Source'); editor.convertSelectionTo('field-quote', a); } });
-      items.push({ label: 'Spoken quote', fn: () => { const a = prompt('Speaker'); editor.convertSelectionTo('spoken-quote', a); } });
+      items.push({ label: 'Field quote', fn: () => attributed('field-quote', 'Source') });
+      items.push({ label: 'Spoken quote', fn: () => attributed('spoken-quote', 'Speaker') });
       items.push({ label: 'Section heading', fn: () => editor.convertSelectionTo('section') });
       items.push({ label: 'Link…', fn: () => editor.makeLink() });
       items.push({ label: 'Footnote', fn: () => editor.insertFootnote() });
@@ -149,7 +156,7 @@ export function initMenus(editor, ctx) {
     const isCite = sup.hasAttribute('data-cite');
     const n = parseInt(isCite ? sup.dataset.cite : sup.dataset.fn, 10);
     const fnp = isCite ? null : canvas.querySelector(`#fn${n}`);
-    // older articles used data-fn for citations too: fall back to the citation list
+    // legacy data-fn
     const c = isCite || !fnp ? ctx.getCitations()[n - 1] : null;
     const txt = c ? (c.reference_text || '') + (c.url ? ` — ${c.url}` : '') : (fnp ? fnp.textContent : '');
     if (!txt) return;

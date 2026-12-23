@@ -4,8 +4,8 @@ Columnroom is where recurring columns (a Blotter, a weekly comic, a photo series
 
 ## The screen
 
-- Top bar: the column selector, the **+ New column** button and, at the far right, the current period status.
-- Left side: four tabs named entries, timeline, template and settings. The entry list shows only on the entries tab.
+- Top bar: the **Columnroom ▾** menu (other apps, theme), the column selector, the **New column** button and, at the far right, the period status.
+- Left side: four tabs, **Entries**, **Timeline**, **Template** and **Settings**. The entry list shows only on Entries.
 - Right side: the editor for whatever the tab shows.
 
 The column selector lists every column with its entry count in brackets. A column marked [private] is private. A column marked (ended) has an ended run.
@@ -20,8 +20,7 @@ Saving an entry does not put it on the site. Entries appear on the site after th
 
 1. Pick the column in the selector.
 2. Open the entries tab.
-3. Click **+ New entry**.
-4. A question asks whether to start from this column's saved template. Click OK to use the template's layout and panel slots. Click Cancel to start blank.
+3. Click **New entry** to start blank, or **From template** to use the template's layout and panel slots.
 5. The new entry appears in the list as "Untitled" with today's date, and can be clicked to open it.
 6. Fill in the fields (see the next section).
 7. Click **Save entry**. The button shows Saved. If it shows Failed, the reason follows the word.
@@ -76,7 +75,7 @@ Set Status back to draft and save to hold an entry back.
 
 ## Delete an entry
 
-Open the entry and click **Delete entry**. A question asks you to confirm.
+Open the entry and click **Delete entry**, then **Confirm**.
 
 ## Read the timeline
 
@@ -92,22 +91,21 @@ Drafts count as entries. A period with only a draft shows green.
 
 Top right, next to the column selector:
 
-- current period: done (green). An entry exists for the present day, week, month or window.
-- current period: missing (red). No entry exists yet for the present period. Add one.
+- This period: filed (green). An entry exists for the present day, week, month or window.
+- This period: due (red). No entry exists yet for the present period. Add one.
 - RUN ENDED with a date. The run was ended (see below).
 
 The period follows the column's cadence.
 
 ## Set up a new column
 
-1. Click **+ New column**.
-2. Type the title in the box that appears and confirm. The column is created and selected.
-3. Open the settings tab.
-4. Choose the **Cadence**: daily, weekly, monthly or custom. For custom, type the number of days in **Period days (custom)**.
-5. Choose **Status**: draft or published.
-6. Tick the private box if the column must not be public.
-7. Click **Save**.
-8. Optionally build a template (next section).
+1. Click **New column**. A column called "Untitled column" is created and its Settings tab opens.
+2. Type the title.
+3. Choose the **Cadence**: daily, weekly, monthly or custom. For custom, type the number of days in **Period days (custom)**.
+4. Choose **Status**: draft or published.
+5. Tick **Private** if the column must not be public.
+6. Click **Save**.
+7. Optionally build a template (next section).
 9. Go to the entries tab and add the first entry.
 
 A new column starts as draft and weekly.
@@ -127,21 +125,21 @@ A template is a default layout and a set of empty panel slots for new entries.
 3. Under **Panel skeleton**, click **+ Panel slot** to add a slot. Type a caption hint and choose a width. Click **Remove** to drop a slot.
 4. Click **Save template**. The button shows Saved.
 
-To use it, click **+ New entry** and answer OK to "Start from this column's saved template?". Changing a template does not change entries already made.
+To use it, click **From template**. Changing a template does not change entries already made.
 
 ## End a run and reopen it
 
 Use this when a column stops running.
 
 1. Open the settings tab.
-2. Click **End this column's run** and confirm.
-3. The selector shows (ended) and the top right shows RUN ENDED with the date.
+2. Click **End run**, then **Confirm**.
+3. The selector shows (ended) and the top right shows Ended with the date.
 
 Ending only marks the column as no longer active. The column stays on the site. To resume, open settings and click **Reopen run**.
 
 ## When something looks wrong
 
-- No columns in the selector: click **+ New column**.
+- No columns in the selector: click **New column**.
 - The entry list is missing: you are not on the entries tab.
 - A change is gone after switching entries: **Save entry** was not clicked.
 - Save shows Failed: read the reason after the word. Try again, and tell whoever runs the system if it repeats.

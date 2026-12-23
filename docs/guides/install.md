@@ -8,8 +8,8 @@ Install these once, in this order.
 
 1. **Python 3.11.** Download it from python.org. On the first installer screen, tick "Add python.exe to PATH". Keep the default options, which include Tcl/Tk (the launcher window needs it).
 2. **Git for Windows** from git-scm.com. Keep the default options.
-3. **Google Chrome.** The layout tool uses it to make PDFs. If Chrome is not installed, step 4 installs a copy of Chromium instead.
-4. **Pandoc** from pandoc.org/installing.html. It is needed only for "Import doc" in the Desk Editor (Word and similar files). Skip it if nobody imports documents.
+3. **Google Chrome.** The layout tool uses it to make PDFs. If Chrome is not installed, step 3 installs a copy of Chromium instead.
+4. **Pandoc** from pandoc.org/installing.html. It is needed only for "Import from Word…" in the Desk Editor (Word and similar files). Skip it if nobody imports documents.
 
 Check the installs. Open the Start menu, type `cmd`, press Enter, then run:
 
@@ -45,17 +45,13 @@ python -m playwright install chromium
 
 Do not use a virtual environment. The launcher starts whichever `python` is on the PATH.
 
-## 4. Add the secret file
-
-Collect and Publish talk to the shared Google Sheet. That needs one line of text saved in a file named `.ve_sheet_secret` in the `VoiceExpress` folder. The developer gives you the text. Without the file, Collect and Publish stop with a clear message. Everything else still works.
-
-Do not send this file by email or commit it to Git. It is ignored by Git on purpose.
-
-## 5. Start the desk
+## 4. Start the desk
 
 Double-click **Voice Express Office.bat** in the `VoiceExpress` folder. A window opens with one row per tool.
 
-1. Click **Start everything**. Wait until every dot is green.
+On Linux, run `./"Voice Express Office.sh" --install` once in the folder. This adds a **Voice Express Office** icon to the desktop and the app menu. Click it to open the window.
+
+1. Click **Start all**. Wait until every dot is green.
 2. Click **Open** beside a tool to use it in the browser.
 
 | Tool | Address | Use |
@@ -71,7 +67,7 @@ The Reader site can take up to 20 seconds to appear the first time. That is norm
 
 Keep the launcher window open while you work. Closing it asks whether to stop the tools.
 
-## 6. First checks
+## 5. First checks
 
 1. Open the Reader site. You should see the front page with stories.
 2. Open the Desk Editor and click **Library**. You should see the article list.
@@ -106,8 +102,7 @@ Start the desk again.
 | The launcher window does not open | Run `python voice_express_office.py` in the command window and read the message. |
 | A tool stays red | Another program may be using its port. Ports 8787 and 8788 are used by some other projects. Close them, or ask the developer to change the port in that tool's `config.json`. |
 | Preview PDF or Publish fails on PDFs | Install Google Chrome, or run `python -m playwright install chromium` again. |
-| "pandoc is not installed" in Import doc | Install Pandoc, then restart the Desk Editor. |
-| Collect or Publish says the Sheet secret is missing | Add the `.ve_sheet_secret` file (step 4). |
+| "pandoc is not installed" in Import from Word | Install Pandoc, then restart the Desk Editor. |
 | Publish says a run is already going | Another publish is running. If none is, and the last run crashed, delete the file `.ve_pipeline.lock` in the `VoiceExpress` folder. |
 | First page load is slow | Normal for the Reader site. Wait about 20 seconds. |
 

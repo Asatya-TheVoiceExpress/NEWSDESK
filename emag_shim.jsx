@@ -257,7 +257,7 @@ function routeGet(url){
       return STORE.linkPreviews[params.url] || {url:params.url, site:'', title:'', description:'', image:''};
     }
 
-    if(p2==='/api/letters') return STORE.letters;  
+    if(p2==='/api/letters' || p2==='/api/letters/public') return STORE.letters;  
 
     if(p2==='/api/auth/me') return null;   
 

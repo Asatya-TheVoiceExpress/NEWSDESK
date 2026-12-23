@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Start, stop or check every Voice Express desk app.
-#   ./desk.sh start | stop | restart | status
-# Logs go to logs/<app>.log, process ids to logs/<app>.pid.
+# ./desk.sh start|stop|restart|status  (logs/<app>.log, .pid)
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export PATH="$HOME/.local/bin:$PATH" PYTHONUNBUFFERED=1

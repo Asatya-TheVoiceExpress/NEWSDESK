@@ -4,7 +4,7 @@ Social Manager handles reader accounts, comments and letters. Open it at http://
 
 ## The screen
 
-- Top bar: the tabs Users, Comments and Mailbox, and the counters at the top right.
+- Top bar: the **Social Manager ▾** menu (other apps, theme), the tabs Users, Comments and Letters, and the counters at the top right.
 - Left side: a list. Right side: the details of the item you click.
 
 The link **Newsroom** opens the Newsroom (localhost:8790).
@@ -16,7 +16,7 @@ The box shows two counts, for example "3 pending comments | 1 open letter".
 - Pending comments: comments waiting for a decision.
 - Open letters: letters with status open.
 
-A count above zero can be clicked. It jumps to the Comments or Mailbox tab. A grey zero does nothing. The counts refresh every 30 seconds and after each action. If the box reads "notifications unavailable", the page cannot read its data.
+A count above zero can be clicked. It jumps to the Comments or Letters tab. A grey zero does nothing. The counts refresh every 30 seconds and after each action. If the counters are missing, the page cannot read its data.
 
 ## Where the work goes next
 
@@ -57,9 +57,9 @@ The linked author is what ties an account to a byline. Leave it empty for accoun
 
 The username cannot be changed here.
 
-To set a new password, click **Set new password**, type at least 6 characters and confirm. The button shows Password set.
+To set a new password, type at least 6 characters in **New password** and click **Set password**. A message confirms it.
 
-**Delete user** removes the account after a confirmation.
+**Delete user** turns into **Confirm** for four seconds; click again to remove the account.
 
 ## Comments
 
@@ -74,9 +74,9 @@ The list shows the commenter's name, the status, the article and the start of th
 
 A comment already approved shows only Reject. A rejected one shows only Approve. This lets you change a decision later using the approved or rejected filter.
 
-**Delete** removes the comment for good, after a confirmation. Use Reject instead if you may want the record.
+**Delete**, then **Confirm**, removes the comment for good. Use Reject instead if you may want the record.
 
-## Mailbox
+## Letters
 
 Letters are messages from readers. Each letter is a thread with a subject, the sender (username or guest name) and a status.
 
@@ -88,7 +88,7 @@ The filter buttons are all, open, replied and closed. The list opens on all.
 
 ### Answer a letter
 
-1. Open the Mailbox tab. Click open to see only waiting letters.
+1. Open the Letters tab. Click Open to see only waiting letters.
 2. Click a letter. The whole thread shows. Replies from the newsroom have a blue background.
 3. Type in the **Reply** box. **Bold**, **Italic** and **Link** are above it. Link asks for a web address.
 4. Click **Send reply**. The thread updates and its status becomes replied.
@@ -102,9 +102,9 @@ Click **Close thread** when it is finished. A closed thread shows **Reopen** ins
 
 ### Show a letter on the letters page
 
-The button **Publish on the letters page** marks the letter as public. When it is public the button reads "Public ✓ — unpublish". Click it to take the letter off again.
+The button **Show on letters page** marks the letter as public. When it is public the button reads **Remove from letters page**.
 
-If it fails with a message about letters.is_public, the database needs a one-time update. Ask whoever runs the system to run site_data_get.py.
+If it fails with a message about letters.is_public, the database needs a one-time update. Restart the Desk Editor, then try again.
 
 ## When something looks wrong
 

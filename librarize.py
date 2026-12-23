@@ -22,7 +22,7 @@ DEFAULT_CONFIG = {
     "tagline": "Truth Takes Time",
     "logo": "logo.png",
     "currency": "INR",
-    "api": os.environ.get("VE_API_ENDPOINT", os.environ.get("VE_LOG_ENDPOINT", "")),
+    "api": "",
     "pay": {
         "hearts": True,
         "message": True,
@@ -275,7 +275,7 @@ def build_catalog(db):
         log(f"registered {added} previously unshelved artifact(s) into publications")
 
     items = []
-    for row in db.execute("SELECT * FROM publications ORDER BY id").fetchall():
+    for row in db.execute("SELECT * FROM publications WHERE is_visible=1 ORDER BY id").fetchall():
         if not row["filename"]:
             continue
         try:
@@ -307,6 +307,13 @@ def flush_copies():
         os.makedirs(os.path.dirname(dest), exist_ok=True)
         shutil.copy2(src, dest)
         n += 1
+    # fonts
+    fonts_src = os.path.join(BASE, "static", "fonts", "vendor")
+    if os.path.isdir(fonts_src):
+        fonts_dst = os.path.join(OUT_DIR, WEB_UP, "fonts", "vendor")
+        os.makedirs(fonts_dst, exist_ok=True)
+        for fn in os.listdir(fonts_src):
+            shutil.copy2(os.path.join(fonts_src, fn), os.path.join(fonts_dst, fn))
     return n
 
 

@@ -1,3 +1,4 @@
+import { ask, sure, keepSelection } from './ui.js';
 import { api } from './api.js';
 
 const TOOLS = [
@@ -6,7 +7,7 @@ const TOOLS = [
   ['H2', () => document.execCommand('formatBlock', false, 'h2')],
   ['¶', () => document.execCommand('formatBlock', false, 'p')],
   ['• list', () => document.execCommand('insertUnorderedList')],
-  ['link', () => { const url = prompt('Link URL'); if (url) document.execCommand('createLink', false, url); }],
+  ['link', async () => { const back = keepSelection(); const url = await ask('Link URL', 'https://'); back(); if (url) document.execCommand('createLink', false, url); }],
 ];
 
 export async function openPagesBoard(onChange) {
@@ -32,17 +33,17 @@ export async function openPagesBoard(onChange) {
     pages.forEach(p => {
       const d = document.createElement('div'); d.className = 'de-mi' + (cur === p ? ' is-active' : '');
       d.textContent = p.title || p.slug;
-      d.onclick = () => { if (dirty && !confirm('Discard unsaved changes?')) return; cur = p; dirty = false; drawList(); drawEdit(); };
+      d.onclick = async () => { if (dirty && !await sure('Discard unsaved changes?', 'Discard')) return; cur = p; dirty = false; drawList(); drawEdit(); };
       listEl.appendChild(d);
     });
   };
 
   function drawEdit() {
-    if (!cur) { editEl.innerHTML = '<div class="de-hint">Select or create a page.</div>'; return; }
+    if (!cur) { editEl.innerHTML = '<div class="de-hint">No page selected</div>'; return; }
     editEl.innerHTML = '';
 
     const titleField = document.createElement('div'); titleField.className = 'de-field';
-    titleField.innerHTML = '<label>Page title</label>';
+    titleField.innerHTML = '<label>Title</label>';
     const titleInput = document.createElement('input'); titleInput.value = cur.title || '';
     titleInput.oninput = () => { cur.title = titleInput.value; dirty = true; };
     titleField.appendChild(titleInput);
@@ -63,7 +64,7 @@ export async function openPagesBoard(onChange) {
     bodyField.append(bar, canvas);
 
     const hint = document.createElement('div'); hint.className = 'de-hint';
-    hint.textContent = `slug: /${cur.slug}${cur.updated_at ? ' · last saved ' + new Date(cur.updated_at).toLocaleString() : ' · never saved'}`;
+    hint.textContent = `/${cur.slug}${cur.updated_at ? ' · saved ' + new Date(cur.updated_at).toLocaleString() : ''}`;
 
     const save = document.createElement('button'); save.className = 'de-mini de-primary'; save.textContent = 'Save page';
     save.style.marginTop = '.8rem';
@@ -83,16 +84,19 @@ export async function openPagesBoard(onChange) {
     editEl.append(titleField, bodyField, hint, save);
   }
 
-  back.querySelector('#pg-new').onclick = () => {
-    const slug = (prompt('Page slug (letters, numbers, dashes -- this becomes the URL)') || '').trim()
+  back.querySelector('#pg-new').onclick = async () => {
+    const got = await ask({ title: 'New page', ok: 'Create', fields: [{ label: 'Title' }, { label: 'Slug (URL)', placeholder: 'from title' }] });
+    if (!got) return;
+    const slug = (got[1] || got[0]).trim()
       .toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
     if (!slug) return;
     if (pages.some(p => p.slug === slug)) { cur = pages.find(p => p.slug === slug); drawList(); drawEdit(); return; }
-    const title = prompt('Page title', slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())) || slug;
+    const title = got[0] || slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     const p = { slug, title, content: '', updated_at: null };
     pages.push(p); cur = p; dirty = true; drawList(); drawEdit();
   };
-  back.querySelector('#pg-close').onclick = () => { if (dirty && !confirm('Discard unsaved changes?')) return; back.remove(); };
-  back.onclick = (e) => { if (e.target === back && (!dirty || confirm('Discard unsaved changes?'))) back.remove(); };
+  const tryClose = async () => { if (dirty && !await sure('Discard unsaved changes?', 'Discard')) return; back.remove(); };
+  back.querySelector('#pg-close').onclick = tryClose;
+  back.onclick = (e) => { if (e.target === back) tryClose(); };
   drawList(); drawEdit();
 }

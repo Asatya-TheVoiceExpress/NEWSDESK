@@ -7,24 +7,21 @@ from ve.db import connect
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.environ.get('DB_PATH', os.path.join(BASE, 'voice_express.db'))
 
-COLLECT_STEPS = [
-    ('Collect reader input', 'site_data_get.py', [], False),
-]
 PUBLISH_STEPS = [
     ('Build artifacts',      've_maintenance.py', [],           False),
-    ('Push decisions out',   'site_data_put.py',  [],           False),
     ('Prune reader ebooks',  've_prune.py',       ['--apply'],  False),
     ('Rebuild emag',         've-push.py',        [],           True),
     ('Rebuild newsstand',    'librarize.py',      [],           True),
-    ('Email ready ebooks',   've_ebook_mail.py',  ['--apply'],  False),
 ]
 DRY_STEPS = [
     ('Preview prune',        've_prune.py',       [],            False),
-    ('Preview ebook mail',   've_ebook_mail.py',  [],            False),
-    ('Preview Sheet writes', 'site_data_put.py',  ['--dry-run'], False),
 ]
 
 LOCK_PATH = os.path.join(BASE, '.ve_pipeline.lock')
+
+# mirror repos
+SITE_REPOS = [('emag', 'emag'), ('Newsstand', 'voiceexpressstand')]
+GITHUB_FILE_LIMIT = 100 * 1024 * 1024
 
 
 def acquire_lock():
@@ -93,10 +90,6 @@ def _chain(steps, on_log):
     return out
 
 
-def collect(on_log=print):
-    return _chain(COLLECT_STEPS, on_log)
-
-
 def queue_counts():
     out = {'ebook_requests': {}, 'comments': {}, 'newsletter_subscribers': 0}
     db = connect(DATABASE)
@@ -116,15 +109,11 @@ def queue_counts():
 
 
 def publish_dry(on_log=print):
-    tally = {'would_prune': 0, 'would_mail': 0, 'sheet_writes': 0}
+    tally = {'would_prune': 0}
 
     def counting(line):
         if 'would prune #' in line:
             tally['would_prune'] += 1
-        elif 'would mail ' in line:
-            tally['would_mail'] += 1
-        elif 'DRY RUN ' in line:
-            tally['sheet_writes'] += 1
         on_log(line)
 
     out = _chain(DRY_STEPS, counting)
@@ -139,13 +128,89 @@ def publish(on_log=print, dry_run=False):
     return _chain(PUBLISH_STEPS, on_log)
 
 
-def full(on_log=print, dry_run=False):
-    if dry_run:
-        return publish_dry(on_log)
-    a = collect(on_log)
-    b = publish(on_log)
-    return {'ok': a['ok'] and b['ok'], 'steps': a['steps'] + b['steps'],
-            'seconds': round(a['seconds'] + b['seconds'], 1)}
+def _git(repo, *a):
+    return subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True,
+                          encoding='utf-8', errors='replace')
+
+
+def site_status():
+    out = []
+    for name, folder in SITE_REPOS:
+        repo = os.path.join(BASE, folder)
+        row = {'name': name, 'folder': folder, 'ok': os.path.isdir(os.path.join(repo, '.git'))}
+        if row['ok']:
+            changed = [ln for ln in _git(repo, 'status', '--porcelain').stdout.splitlines() if ln.strip()]
+            ahead = _git(repo, 'rev-list', '--count', '@{u}..HEAD').stdout.strip()
+            last = _git(repo, 'log', '-1', '--format=%cI\t%s').stdout.strip().split('\t')
+            row.update(changed=len(changed), ahead=int(ahead) if ahead.isdigit() else 0,
+                       last_at=last[0] if last and last[0] else None,
+                       last_msg=last[1] if len(last) > 1 else '',
+                       remote=_git(repo, 'remote', 'get-url', 'origin').stdout.strip())
+        out.append(row)
+    return out
+
+
+def _too_big(repo):
+    big = []
+    for ln in _git(repo, 'status', '--porcelain', '-z').stdout.split('\0'):
+        path = ln[3:] if len(ln) > 3 else ''
+        full_path = os.path.join(repo, path)
+        if path and os.path.isfile(full_path) and os.path.getsize(full_path) >= GITHUB_FILE_LIMIT:
+            big.append(f'{path} ({os.path.getsize(full_path) // (1024 * 1024)} MB)')
+    return big
+
+
+def upload(on_log=print, dry_run=False):
+    started = time.time()
+    out = {'ok': True, 'steps': [], 'started_at': datetime.now().isoformat(), 'sites': []}
+    stamp = datetime.now().strftime('%Y-%m-%d')
+    for name, folder in SITE_REPOS:
+        repo = os.path.join(BASE, folder)
+        on_log(f'--- {name} ---')
+        if not os.path.isdir(os.path.join(repo, '.git')):
+            on_log(f'!! {folder} is not a git repo -- skipping')
+            out['ok'] = False
+            continue
+        changed = [ln for ln in _git(repo, 'status', '--porcelain').stdout.splitlines() if ln.strip()]
+        ahead = _git(repo, 'rev-list', '--count', '@{u}..HEAD').stdout.strip()
+        ahead = int(ahead) if ahead.isdigit() else 0
+        big = _too_big(repo)
+        out['sites'].append({'name': name, 'changed': len(changed), 'ahead': ahead, 'too_big': big})
+        on_log(f'{len(changed)} changed files, {ahead} commits not uploaded')
+        for b in big:
+            on_log(f'!! over GitHub\'s 100 MB limit: {b}')
+        if dry_run:
+            for ln in changed[:40]:
+                on_log('  ' + ln)
+            if len(changed) > 40:
+                on_log(f'  … {len(changed) - 40} more')
+            continue
+        if big:
+            on_log(f'** not uploading {name}: shrink or remove the files above first')
+            out['ok'] = False
+            continue
+        if changed:
+            on_log(f'$ git add . && git commit -m "{stamp}"')
+            _git(repo, 'add', '.')
+            c = _git(repo, 'commit', '-m', stamp)
+            if c.returncode != 0:
+                on_log('!! commit failed: ' + (c.stderr.strip() or c.stdout.strip()))
+                out['ok'] = False
+                continue
+        elif not ahead:
+            on_log('nothing to upload')
+            continue
+        on_log('$ git push')
+        p = _git(repo, 'push')
+        for ln in (p.stderr or p.stdout).strip().splitlines():
+            on_log(ln)
+        if p.returncode != 0:
+            on_log(f'!! push failed for {name}')
+            out['ok'] = False
+    out['seconds'] = round(time.time() - started, 1)
+    out['dry_run'] = dry_run
+    on_log(f'== {"done" if out["ok"] else "finished with errors"} in {out["seconds"]}s ==')
+    return out
 
 
 
@@ -238,19 +303,19 @@ def analytics(days=30):
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('action', choices=['collect', 'publish', 'all', 'analytics'])
+    ap.add_argument('action', choices=['publish', 'upload', 'analytics'])
     ap.add_argument('--days', type=int, default=30, help='analytics window')
     ap.add_argument('--dry-run', action='store_true',
-                    help='publish/all: preview only, no writes, no mail, no deletes')
+                    help='publish/upload: preview only, no writes, no mail, no deletes')
     args = ap.parse_args()
 
-    if args.dry_run and args.action not in ('publish', 'all'):
-        ap.error('--dry-run applies to publish and all')
+    if args.dry_run and args.action not in ('publish', 'upload'):
+        ap.error('--dry-run applies to publish and upload')
     if args.action == 'analytics':
         print(json.dumps(analytics(args.days), indent=2, default=str))
         return 0
     if args.dry_run:
-        res = publish_dry()
+        res = upload(dry_run=True) if args.action == 'upload' else publish_dry()
         print(json.dumps(res, indent=2, default=str))
         return 0 if res['ok'] else 1
     got, holder = acquire_lock()
@@ -259,7 +324,7 @@ def main():
               'delete the file if that run is gone', file=sys.stderr)
         return 3
     try:
-        res = {'collect': collect, 'publish': publish, 'all': full}[args.action]()
+        res = {'publish': publish, 'upload': upload}[args.action]()
     finally:
         release_lock()
     return 0 if res['ok'] else 1

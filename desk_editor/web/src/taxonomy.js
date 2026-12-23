@@ -1,3 +1,4 @@
+import { sure, toast } from './ui.js';
 import { api } from './api.js';
 
 const TABS = ['Categories', 'Sections', 'Tags', 'Series'];
@@ -52,11 +53,11 @@ export async function openTaxonomyBoard(onChange) {
       const mergeSel = otherSelect(items, c.id);
       const mergeBtn = miniBtn('merge into →', async () => {
         if (!mergeSel.value) return;
-        if (!confirm(`Move all articles from "${c.name}" into the selected category and delete "${c.name}"?`)) return;
+        if (!await sure(`Move all articles from "${c.name}" into the selected category and delete "${c.name}"?`, 'Merge')) return;
         await api.categoryMerge(c.id, mergeSel.value); onChange && onChange(); renderCategories();
       });
       const delBtn = miniBtn('delete', async () => {
-        if (!confirm(`Delete category "${c.name}"? Articles keep their other fields but lose this category.`)) return;
+        if (!await sure(`Delete category "${c.name}"?`)) return;
         await api.categoryDelete(c.id); onChange && onChange(); renderCategories();
       });
       row.append(mergeSel, mergeBtn, delBtn);
@@ -66,7 +67,7 @@ export async function openTaxonomyBoard(onChange) {
 
   async function renderSections() {
     const items = await api.sections();
-    body.innerHTML = '<div class="de-hint" style="margin-bottom:.6rem">Sections are the site\'s fixed beats -- rename or reorder them here.</div>';
+    body.innerHTML = '';
     items.forEach(s => {
       const row = rowShell(s.name, `${s.article_count} published article${s.article_count === 1 ? '' : 's'} · /${s.slug}`);
       const nameEl = row.querySelector('.tx-name'); nameEl.contentEditable = 'true';
@@ -85,9 +86,6 @@ export async function openTaxonomyBoard(onChange) {
   async function renderTags() {
     const items = await api.tagsFull();
     body.innerHTML = '';
-    const hint = document.createElement('div'); hint.className = 'de-hint'; hint.style.marginBottom = '.6rem';
-    hint.textContent = 'New tags are created inline while writing an article (Document → Tags). Manage duplicates and unused tags here.';
-    body.appendChild(hint);
     items.forEach(t => {
       const row = rowShell(t.name, `${t.article_count} use${t.article_count === 1 ? '' : 's'} · /${t.slug}`);
       const nameEl = row.querySelector('.tx-name'); nameEl.contentEditable = 'true';
@@ -95,11 +93,11 @@ export async function openTaxonomyBoard(onChange) {
       const mergeSel = otherSelect(items, t.id, x => x.name);
       const mergeBtn = miniBtn('merge into →', async () => {
         if (!mergeSel.value) return;
-        if (!confirm(`Move everything tagged "${t.name}" onto the selected tag and delete "${t.name}"?`)) return;
+        if (!await sure(`Move everything tagged "${t.name}" onto the selected tag and delete "${t.name}"?`, 'Merge')) return;
         await api.tagMerge(t.id, mergeSel.value); onChange && onChange(); renderTags();
       });
       const delBtn = miniBtn('delete', async () => {
-        if (!confirm(`Delete tag "${t.name}"?`)) return;
+        if (!await sure(`Delete tag "${t.name}"?`)) return;
         await api.tagDelete(t.id); onChange && onChange(); renderTags();
       });
       row.append(mergeSel, mergeBtn, delBtn);
@@ -117,7 +115,7 @@ export async function openTaxonomyBoard(onChange) {
     addBtn.onclick = async () => {
       if (!titleInput.value.trim()) return;
       try { await api.seriesCreate({ title: titleInput.value.trim() }); titleInput.value = ''; onChange && onChange(); renderSeries(); }
-      catch (e) { alert(e.message); }
+      catch (e) { toast(e.message); }
     };
     addRow.append(titleInput, addBtn); body.appendChild(addRow);
 
@@ -126,7 +124,7 @@ export async function openTaxonomyBoard(onChange) {
       const nameEl = row.querySelector('.tx-name'); nameEl.contentEditable = 'true';
       nameEl.onblur = async () => { if (nameEl.textContent.trim() && nameEl.textContent.trim() !== s.title) { await api.seriesUpdate(s.id, { title: nameEl.textContent.trim(), description: s.description || '', cover_image: s.cover_image || '' }); onChange && onChange(); } };
       const delBtn = miniBtn('delete', async () => {
-        if (!confirm(`Delete series "${s.title}"? Its articles stay published, just unlinked from the series.`)) return;
+        if (!await sure(`Delete series "${s.title}"? Its articles stay published.`)) return;
         await api.seriesDelete(s.id); onChange && onChange(); renderSeries();
       });
       row.append(delBtn);

@@ -18,6 +18,7 @@ emag/data/voice_express.snapshot.db
 voiceexpressstand/voice_express.snapshot.db
 
 static/_dtp_cache/
+static/_thumbs/
 static/design_screenshots/
 
 static/uploads/_icon_*
@@ -32,5 +33,4 @@ Thumbs.db
 .vscode/
 .idea/
 .ve_smtp.json
-.claude/
 logs/

@@ -36,7 +36,7 @@ DEFAULT_CONFIG = {
     "logo": "logo.png",
     "currency": "INR",
     "api": "https://api.thevoiceexpress.in/",
-    "files": "",
+    "files": "https://api.thevoiceexpress.in/f/",
     "pay": {
         "hearts": True,
         "message": True,

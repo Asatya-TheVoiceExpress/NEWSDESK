@@ -242,6 +242,12 @@ def generate_gazette():
     return jsonify({'id': pid, 'reopened': bool(existed) and not data.get('regenerate')})
 
 
+def _preview_doc(body):
+    # linked fonts
+    doc = f'<!doctype html><html><head><meta charset="utf-8"></head><body>{body}</body></html>'
+    return eng._ve_fonts.localize(doc, link=True).replace('url(../fonts/vendor/', 'url(/static/fonts/vendor/')
+
+
 @app.route('/api/projects/<int:pid>/preview', methods=['GET'])
 def preview_project(pid):
     proj = eng.get_project(pid)
@@ -252,7 +258,7 @@ def preview_project(pid):
     if master_param is not None:
         editable = request.args.get('editable', '1') != '0'
         html = eng.master_to_html(layout, master_param, editable=editable)
-        return f'<!doctype html><html><head><meta charset="utf-8"></head><body>{html}</body></html>'
+        return _preview_doc(html)
     layout = eng.resolve_layout(layout)
     page_param = request.args.get('page')
     if page_param is not None:
@@ -266,7 +272,7 @@ def preview_project(pid):
             pass
     editable = request.args.get('editable', '1') != '0'
     html = eng.layout_to_html(layout, editable=editable)
-    return f'<!doctype html><html><head><meta charset="utf-8"></head><body>{html}</body></html>'
+    return _preview_doc(html)
 
 
 @app.route('/api/projects/<int:pid>/preview.pdf', methods=['GET'])

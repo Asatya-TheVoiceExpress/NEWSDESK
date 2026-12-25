@@ -34,3 +34,7 @@ Thumbs.db
 .idea/
 .ve_smtp.json
 logs/
+
+voice_express.db
+.env
+voice_express.sqlite-*.db

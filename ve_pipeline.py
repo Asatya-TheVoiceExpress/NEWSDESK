@@ -3,6 +3,7 @@ import os, sys, json, time, sqlite3, argparse, subprocess
 from datetime import datetime, timedelta
 
 from ve.db import connect
+import ve.db as _ve_db
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATABASE = os.environ.get('DB_PATH', os.path.join(BASE, 'voice_express.db'))
@@ -125,12 +126,24 @@ def publish_dry(on_log=print):
 def publish(on_log=print, dry_run=False):
     if dry_run:
         return publish_dry(on_log)
-    return _chain(PUBLISH_STEPS, on_log)
+    out = _chain(PUBLISH_STEPS, on_log)
+    built = {s['script'] for s in out['steps'] if s['ok']}
+    if not all(script in built for _, script, _, hard in PUBLISH_STEPS if hard):
+        on_log('** sites not uploaded: rebuild failed')
+        return out
+    up = upload(on_log)
+    out['ok'] = out['ok'] and up['ok']
+    out['sites'] = up['sites']
+    out['steps'].append({'name': 'Upload sites', 'script': 'git', 'ok': up['ok'],
+                         'exit_code': 0 if up['ok'] else 1, 'seconds': up['seconds']})
+    out['seconds'] = round(out['seconds'] + up['seconds'], 1)
+    return out
 
 
 def _git(repo, *a):
     return subprocess.run(['git', '-C', repo, *a], capture_output=True, text=True,
-                          encoding='utf-8', errors='replace')
+                          encoding='utf-8', errors='replace', stdin=subprocess.DEVNULL,
+                          env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
 
 
 def site_status():
@@ -152,7 +165,7 @@ def site_status():
 
 def _too_big(repo):
     big = []
-    for ln in _git(repo, 'status', '--porcelain', '-z').stdout.split('\0'):
+    for ln in _git(repo, 'status', '--porcelain', '-z', '-uall').stdout.split('\0'):
         path = ln[3:] if len(ln) > 3 else ''
         full_path = os.path.join(repo, path)
         if path and os.path.isfile(full_path) and os.path.getsize(full_path) >= GITHUB_FILE_LIMIT:
@@ -191,7 +204,11 @@ def upload(on_log=print, dry_run=False):
             continue
         if changed:
             on_log(f'$ git add . && git commit -m "{stamp}"')
-            _git(repo, 'add', '.')
+            a = _git(repo, 'add', '.')
+            if a.returncode != 0:
+                on_log('!! add failed: ' + a.stderr.strip())
+                out['ok'] = False
+                continue
             c = _git(repo, 'commit', '-m', stamp)
             if c.returncode != 0:
                 on_log('!! commit failed: ' + (c.stderr.strip() or c.stdout.strip()))
@@ -220,8 +237,7 @@ def _table_exists(db, name):
 
 
 def analytics(days=30):
-    db = sqlite3.connect(DATABASE)
-    db.row_factory = sqlite3.Row
+    db = _ve_db.connect(DATABASE)
     since = (datetime.utcnow() - timedelta(days=days)).isoformat()
     out = {'days': days, 'generated_at': datetime.utcnow().isoformat(),
            'limits': [

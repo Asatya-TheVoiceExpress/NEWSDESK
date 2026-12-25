@@ -13,7 +13,7 @@
 
   "enable_pdf": true,
   "maintenance_schedule": "Mon 04:00",
-  "git_push": true,
+  "git_push": false,
 
   "secret_key": "",
 

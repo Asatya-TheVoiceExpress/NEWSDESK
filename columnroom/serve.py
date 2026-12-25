@@ -169,7 +169,7 @@ def end_column(cid):
     try:
         if not db.execute('SELECT 1 FROM columns WHERE id=?', [cid]).fetchone():
             return jsonify({'error': 'Not found'}), 404
-        db.execute('INSERT INTO column_room_meta (column_id,template,ended_at) VALUES (?,COALESCE((SELECT template FROM column_room_meta WHERE column_id=?),"{}"),?) '
+        db.execute('INSERT INTO column_room_meta (column_id,template,ended_at) VALUES (?,COALESCE((SELECT template FROM column_room_meta WHERE column_id=?),\'{}\'),?) '
                    'ON CONFLICT(column_id) DO UPDATE SET ended_at=excluded.ended_at', [cid, cid, now()])
         db.commit(); return jsonify({'success': True})
     except Exception as e:
@@ -229,7 +229,7 @@ def list_entries(cid):
     db = get_db()
     try:
         rows = db.execute('SELECT * FROM column_entries WHERE column_id=? ORDER BY entry_date DESC, sort_order', [cid]).fetchall()
-        return jsonify([_entry_dict(db, r) for r in rows])
+        return jsonify(_ve_repo.entry_dicts(db, rows))
     finally:
         db.close()
 

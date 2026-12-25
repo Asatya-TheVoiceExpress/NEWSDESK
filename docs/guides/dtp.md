@@ -104,7 +104,7 @@ For a one-off issue use **Special...** instead.
 2. Click **Publish**.
 3. In Publish to the Newsstand fill Title (starts as the project name) and Tags (optional, separated by commas). Click **Publish**.
 4. The status line reads Published to Newsstand with a publication number.
-5. In Newsroom click Push to sites so the Newsstand is rebuilt. It does not appear on the shelf before that.
+5. In Newsroom click Publish so the Newsstand is rebuilt. It does not appear on the shelf before that.
 
 ### Tag a Newsstand item
 
@@ -120,7 +120,7 @@ For a one-off issue use **Special...** instead.
 2. In Import PDF to the Newsstand set Title on the Newsstand (starts as the file name), Tags (optional) and the Featured box (promoted on the shelf, never pruned).
 3. Click **Import**.
 4. The status line reads Shelved as publication with a number.
-5. Run Push to sites in Newsroom so it appears on the shelf.
+5. Run Publish in Newsroom so it appears on the shelf.
 6. To change the file later, use **Library...** then **Replace**.
 
 ## When something looks wrong
@@ -130,5 +130,5 @@ For a one-off issue use **Special...** instead.
 - A block will not move: the block or its layer is locked. Unlock it.
 - Text is cut off: use Link to Next Box in the inspector to continue it in another frame, or change Overflow behavior.
 - A shelf title will not open: it is an imported PDF or has no editable source. Use Replace to change the file.
-- A published or imported item is not on the site: run Push to sites in Newsroom, then ask the developer to push the site folders.
+- A published or imported item is not on the site: run Publish in Newsroom and wait a few minutes.
 - Nothing opens at http://localhost:8797: start dtp from the launcher.

@@ -306,7 +306,7 @@ async function doPublish() {
   await save(tabs[active], { manual: true, message: 'published' });
   inspector.renderDoc();
   const nr = (lookups.apps || []).find(a => a.key === 'newsroom');
-  toast('Published. Push to sites from Newsroom.', {
+  toast('Published here. Publish in Newsroom to go live.', {
     action: nr && { label: 'Open Newsroom', fn: () => window.open(nr.url, '_blank') },
     undo: async () => { Object.assign(ctx.state, was); await save(tabs[active], { manual: true, message: 'unpublished' }); inspector.renderDoc(); },
   });

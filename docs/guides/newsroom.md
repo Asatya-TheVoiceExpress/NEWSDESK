@@ -27,30 +27,20 @@ Open http://localhost:8790 (or Open on the Newsroom row). Three tabs: **Run**, *
 
 ### Run
 
-Two buttons:
+One button, **Publish**. One click rebuilds the emag and the Newsstand, does the clean-up around it, and puts both online. There is no preview or confirmation.
 
-- **Push to sites**: rebuilds the emag and the Newsstand and does the clean-up around it.
-- **Upload sites**: puts the rebuilt emag and Newsstand online.
+Under the button, a table shows each site's changed files, commits not yet uploaded, and when it was last uploaded.
 
-Under the buttons, a table shows each site's changed files, commits not yet uploaded, and when it was last uploaded.
-
-While a run is going the buttons are grey and a log fills in below. The status beside the buttons reads running..., done, or finished with errors.
+While a run is going the button is grey and a log fills in below. The status beside the button reads running..., done, or finished with errors.
 
 ### Publish the day's edition
 
 1. Finish the work in Desk Editor, Social Manager and Columnroom first.
 2. Check the Queues tab (see below). Moderate comments and answer letters in Social Manager.
-3. On the Run tab click **Push to sites**.
-4. A short preview runs first. Nothing is changed by it. A box then lists:
-   - how many old reader ebooks and their files will be deleted,
-   - that the emag and the Newsstand will be rebuilt (files written in both site folders).
-   It also shows the current queues: ebook requests, comments and newsletter subscribers.
-5. Read the counts. Click **Run** to push, or **Cancel** to stop. Cancel changes nothing.
-6. Wait for the log to say done.
+3. On the Run tab click **Publish**.
+4. Wait for the log to say done.
 
-If the preview fails, the box says so and nothing is changed. Read the log.
-
-The launcher Publish button works the same way. It runs the preview and shows a Publish box with the counts and the question Continue?. Choose OK to go ahead or Cancel to stop.
+The launcher Publish button and `./desk.sh publish` in a terminal do the same.
 
 ### What Publish does, in order
 
@@ -58,24 +48,22 @@ The launcher Publish button works the same way. It runs the preview and shows a 
 2. Prune reader ebooks: deletes reader-built ebooks older than 30 days, with their files. Featured items are kept.
 3. Rebuild emag: rebuilds the emag site files in the `emag` folder.
 4. Rebuild newsstand: rebuilds the Newsstand shelf files in the `voiceexpressstand` folder.
+5. Upload sites: commits each site with today's date as the message and pushes it to GitHub.
 
-If step 3 or 4 fails, the run stops. If any other step fails, the run continues and ends with finished with errors.
+If step 3 or 4 fails, the run stops and nothing is uploaded. If any other step fails, the run continues and ends with finished with errors.
 
 ### How long it takes
 
 When many PDFs need rebuilding it takes about 10 minutes. Leave the page open. Do not start a second run.
 
-### Put the sites online
+### If a site does not go live
 
-Push to sites only writes files into two folders inside the project: `emag` and `voiceexpressstand`. Each is a separate git repository. To make the changes live:
+GitHub can take a few minutes to show the changes. The sites are two folders inside the project, `emag` and `voiceexpressstand`, each a separate git repository. If an upload fails, click **Publish** again; finished PDFs are not rebuilt.
 
-1. After Push to sites says done, click **Upload sites**.
-2. A preview lists the changed files for each site and flags any file over GitHub's 100 MB limit. Nothing is changed by it.
-3. Click **Run**. Each site with changes is committed with today's date as the message, under the git account signed in on this computer, and pushed.
+- A site with a file over GitHub's 100 MB limit is skipped. Shrink or remove that file, then publish again.
+- If a push keeps failing, the log shows git's message. Usually the other office published first. Ask the developer to pull in that folder.
 
-A site with a file over 100 MB is skipped. Shrink or remove that file, then upload again. If a push fails, the log shows git's message; usually the other office uploaded first. Ask the developer to pull in that folder.
-
-From a terminal: `python3 ve_pipeline.py upload --dry-run` previews; `python3 ve_pipeline.py upload` uploads.
+To see what is waiting without publishing: `python3 ve_pipeline.py upload --dry-run`.
 
 ### Analytics
 
@@ -102,4 +90,4 @@ The list shows the newest 50 of each. Newsroom sends no newsletter email. Downlo
 - Newsroom will not open: start it from the launcher and wait for running.
 - Finished with errors: find the lines starting with !! or ** in the log. Send them to the developer.
 - Ebooks failed card is not zero: the Ebook requests table on the same tab shows the note for each failed request.
-- Changes are not on the live sites after a publish: the developer has not pushed the emag and voiceexpressstand folders yet.
+- Changes are not on the live sites after a publish: wait a few minutes and refresh. If still old, look for a failed push in the log, then click **Publish** again.

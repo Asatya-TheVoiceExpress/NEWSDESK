@@ -33,7 +33,8 @@ def add_entry_tags(db, entry_ids, tag_ids):
 
 
 def remap_tag(db, source_id, target_id):
-    db.execute('UPDATE OR IGNORE column_entry_tags SET tag_id=? WHERE tag_id=?', [target_id, source_id])
+    db.execute('INSERT OR IGNORE INTO column_entry_tags (entry_id,tag_id) '
+               'SELECT entry_id, ? FROM column_entry_tags WHERE tag_id=?', [target_id, source_id])
     db.execute('DELETE FROM column_entry_tags WHERE tag_id=?', [source_id])
 
 

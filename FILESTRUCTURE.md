@@ -6,7 +6,7 @@ One SQLite database (`voice_express.db`) is the source of truth. The websites, P
 VoiceExpress/
   Voice Express Office.bat     double-click to open the launcher
   Voice Express Office.sh      same on Linux; --install adds menu + desktop icon
-  voice_express_office.py      launcher window: start/stop tools, Push to sites
+  voice_express_office.py      launcher window: start/stop tools, Publish
   voice_express.db             the database (all content, users, publications)
   schema.sql                   base table definitions, loaded by app.py on first run
   requirements.txt             Python packages for the whole desk
@@ -44,6 +44,9 @@ VoiceExpress/
   pdf_design_editor.py         saved layout enhancements for PDFs
 
   ve_pipeline.py               publish and upload chains (with --dry-run preview)
+  ve_neon_copy.py              one-time sqlite -> neon copy (schema + rows)
+  ve_set_password.py           list staff, set a password
+  worker/                      cloudflare worker: reader api (comments, likes, letters...) -> neon
   ve_maintenance.py            builds out-of-date gazettes, broadsheets, booklets
   ve-push.py                   rebuilds the emag mirror
   librarize.py                 rebuilds the Newsstand catalog and static copy
@@ -55,7 +58,9 @@ VoiceExpress/
   clean_db.py                  reset a database to a clean starting state
 
   ve/
-    db.py                      connections, schema migrations
+    db.py                      connections (sqlite or neon), schema migrations
+    pg.py                      neon adapter: sqlite-style api + sql translation, pool
+    env.py                     .env loader
     paths.py                   where the database and media folders are
     tags.py                    tag helpers shared by all tools
     repo.py                    tag and column-entry writes shared by the tools

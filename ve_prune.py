@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import os, sys, json, argparse, sqlite3, datetime
+import ve.db as _ve_db
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get('DB_PATH') or os.path.join(BASE, 'voice_express.db')
@@ -132,8 +133,7 @@ def main(argv=None):
                     help='actually delete (default: dry run)')
     args = ap.parse_args(argv)
 
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = _ve_db.connect(DB_PATH)
     try:
         prune_reader_ebooks(conn, days=args.days, apply=args.apply)
     finally:

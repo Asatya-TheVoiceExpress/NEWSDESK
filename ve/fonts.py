@@ -155,6 +155,17 @@ def localize(doc: str, link: bool = False) -> str:
     return tag + doc
 
 
+def strip(o):
+    """drop inlined font blocks (re-added at render)."""
+    if isinstance(o, str):
+        return _OWN_BLOCK.sub('', o)
+    if isinstance(o, dict):
+        return {k: strip(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [strip(v) for v in o]
+    return o
+
+
 def fingerprint() -> str:
     """Fonts hash."""
     h = hashlib.md5()

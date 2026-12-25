@@ -22,7 +22,7 @@ DEFAULT_CONFIG = {
     "tagline": "Truth Takes Time",
     "logo": "logo.png",
     "currency": "INR",
-    "api": "",
+    "api": "https://ve-reader-api.zeffiroh.workers.dev/",
     "pay": {
         "hearts": True,
         "message": True,

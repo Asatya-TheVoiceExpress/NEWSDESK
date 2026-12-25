@@ -3256,7 +3256,7 @@ Examples
 
   # Build with custom output path and curator credit:
   python make_magazine_v1.py --articles articles.json \\
-      --title "The State of Things" --creator "Mitali Sharma" \\
+      --title "The State of Things" --creator "Aayat Mahnoor" \\
       --output state_of_things.html
 
   # Pipe JSON from another script:

@@ -20,8 +20,8 @@ All tools read and write one database, `voice_express.db`. Whatever you save in 
 
 - **Category** is the format of a piece (report, interview, editorial). **Section** is its topic (politics, education). They are different fields. Set both.
 - **Gazette** is the print PDF of one article. **Broadsheet** is the monthly print sheet. **Booklet** is a PDF of column entries for a week, month, year or all time. **Magazine** is a PDF of several articles.
-- **Newsstand** is the shelf of PDFs and ePubs readers can download. **emag** is the magazine website. Both sites are files that Publish rebuilds on this computer.
-- **Publish** in Newsroom rebuilds the PDFs and both sites. It does not put them on the internet. A developer does that step (see "Handing over to the developer").
+- **Newsstand** is the shelf of PDFs and ePubs readers can download. **emag** is the magazine website. Publish rebuilds both on this computer, then uploads them.
+- **Publish** in Newsroom rebuilds the PDFs and both sites, then puts both sites online.
 
 ## Start of day
 
@@ -35,7 +35,7 @@ All tools read and write one database, `voice_express.db`. Whatever you save in 
 2. In the inspector, set title, strapline, category, section, tags, series, byline, geotag and a featured image. An article with no featured image shows as a card without a picture.
 3. Save often. Use **preview** to check it.
 4. Set the status to published and save (the **Publish** button does this). Use **Library** to review or unpublish several articles at once.
-5. Open Newsroom and click **Push to sites**. Read the preview, then click **Run**. Newsroom rebuilds the article's gazette, the month's broadsheet and both sites.
+5. Open Newsroom and click **Publish**. Newsroom rebuilds the article's gazette, the month's broadsheet and both sites.
 
 A full publish can take about ten minutes when many PDFs rebuild. Do not close the launcher while it runs.
 
@@ -74,7 +74,7 @@ dtp builds and edits print layouts. Use it for a special issue, a hand-tuned gaz
 
 ## Handing over to the developer
 
-Publish rebuilds two folders on this computer, `emag` and `voiceexpressstand`. They are separate git repositories. A developer commits and pushes each one, after which the public sites update within a few minutes. The desk itself is a third repository and is pushed separately.
+Publish rebuilds two folders on this computer, `emag` and `voiceexpressstand`. They are separate git repositories. Publish then commits and pushes each one, and the public sites update within a few minutes. The desk itself is a third repository. Publish does not push it; a developer does.
 
 Give the developer the date and time of the last publish and what changed.
 
@@ -85,7 +85,7 @@ Give the developer the date and time of the last publish and what changed.
 | A tool will not open | Check its dot in the launcher. Click **Start** on that row. |
 | Publish says a run is already going | Wait. If none is running, delete `.ve_pipeline.lock` in the desk folder and try again. |
 | A PDF will not build | Check that Chrome is installed. See `guides/install.md`. |
-| The site shows old content | Run Publish in Newsroom, then ask the developer to push. |
+| The site shows old content | Run Publish in Newsroom and wait a few minutes. If the log shows a failed push, click **Publish** again. |
 | The Reader site is blank at first | It needs up to 20 seconds to load. Wait. |
 | Something you saved is gone | Desk Editor keeps version history: inspector, History tab. For anything else restore the last backup zip with `python ve_import.py <zip>` (stop the tools first). |
 

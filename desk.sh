@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ./desk.sh start|stop|restart|status  (logs/<app>.log, .pid)
+# ./desk.sh start|stop|restart|status|publish  (logs/<app>.log, .pid)
 set -uo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 export PATH="$HOME/.local/bin:$PATH" PYTHONUNBUFFERED=1
@@ -49,5 +49,6 @@ case "${1:-status}" in
   stop) stop ;;
   restart) stop; start ;;
   status) status ;;
-  *) echo "usage: $0 start|stop|restart|status"; exit 1 ;;
+  publish) python3 ve_pipeline.py publish ;;
+  *) echo "usage: $0 start|stop|restart|status|publish"; exit 1 ;;
 esac

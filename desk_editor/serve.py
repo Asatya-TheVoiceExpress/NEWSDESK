@@ -1067,12 +1067,15 @@ def authors_full():
     try:
         rows = db.execute('SELECT id,name,email,bio,role,author_type,avatar_url,'
                           'social_twitter,social_instagram FROM authors ORDER BY name').fetchall()
+        links = {}
+        for l in db.execute('SELECT author_id,id,title,url,link_type,sort_order FROM author_links '
+                            'ORDER BY sort_order,id').fetchall():
+            l = dict(l)
+            links.setdefault(l.pop('author_id'), []).append(l)
         out = []
         for r in rows:
             d = dict(r)
-            d['links'] = [dict(l) for l in db.execute(
-                'SELECT id,title,url,link_type,sort_order FROM author_links '
-                'WHERE author_id=? ORDER BY sort_order,id', [r['id']]).fetchall()]
+            d['links'] = links.get(r['id'], [])
             out.append(d)
         return jsonify(out)
     finally:
@@ -1179,7 +1182,7 @@ def columns_list():
 def column_get(slug_or_id):
     db = get_db()
     try:
-        row = db.execute('SELECT * FROM columns WHERE slug=? OR id=?', [slug_or_id, slug_or_id]).fetchone()
+        row = db.execute('SELECT * FROM columns WHERE slug=? OR CAST(id AS TEXT)=?', [slug_or_id, slug_or_id]).fetchone()
         if not row:
             return jsonify({'error': 'Not found'}), 404
         d = _column_dict(db, row)
@@ -1501,11 +1504,13 @@ def library():
             c.name AS category_name, s.name AS section_name
             FROM articles a LEFT JOIN categories c ON c.id=a.category_id
             LEFT JOIN sections s ON s.id=a.section_id ORDER BY a.updated_at DESC''').fetchall()
+        tags = {}
+        for x in db.execute('SELECT article_id, tag_id FROM article_tags').fetchall():
+            tags.setdefault(x['article_id'], []).append(x['tag_id'])
         out = []
         for r in rows:
             d = dict(r)
-            d['tag_ids'] = [x['tag_id'] for x in db.execute(
-                'SELECT tag_id FROM article_tags WHERE article_id=?', [r['id']]).fetchall()]
+            d['tag_ids'] = tags.get(r['id'], [])
             out.append(d)
         return jsonify(out)
     finally:

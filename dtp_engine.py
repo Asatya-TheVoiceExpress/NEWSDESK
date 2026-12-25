@@ -156,7 +156,7 @@ def _dedupe_extra_css_in_layout(layout):
 
 
 def _normalize_layout_for_storage(layout):
-    return _dedupe_extra_css_in_layout(_deflate_images_in_layout(layout))
+    return _ve_fonts.strip(_dedupe_extra_css_in_layout(_deflate_images_in_layout(layout)))
 
 
 _render_embed_cache = {}

@@ -17,8 +17,7 @@ def init_design_tables(db_path=DATABASE):
 
 
 def get_custom_css(design_type, target_id, db_path=DATABASE):
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    conn = _ve_db.connect(db_path)
     row = conn.execute(
         'SELECT custom_css FROM design_custom_css WHERE design_type=? AND target_id=?',
         [design_type, target_id]
@@ -28,7 +27,7 @@ def get_custom_css(design_type, target_id, db_path=DATABASE):
 
 
 def save_custom_css(design_type, target_id, custom_css, db_path=DATABASE):
-    conn = sqlite3.connect(db_path)
+    conn = _ve_db.connect(db_path)
     now = datetime.utcnow().isoformat()
     conn.execute('''
         INSERT INTO design_custom_css (design_type, target_id, custom_css, updated_at)
@@ -44,7 +43,7 @@ def save_custom_css(design_type, target_id, custom_css, db_path=DATABASE):
 
 def save_screenshots(design_type, target_id, screenshots_base64_list, db_path=DATABASE):
     os.makedirs(SCREENSHOT_DIR, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    conn = _ve_db.connect(db_path)
     for page_num, b64_data in enumerate(screenshots_base64_list, 1):
         fn = f'{design_type}_{target_id}_{page_num}.png'
         with open(os.path.join(SCREENSHOT_DIR, fn), 'wb') as f:
@@ -62,8 +61,7 @@ def save_screenshots(design_type, target_id, screenshots_base64_list, db_path=DA
 
 
 def get_screenshots(design_type, target_id, db_path=DATABASE):
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    conn = _ve_db.connect(db_path)
     rows = conn.execute(
         'SELECT page_number, screenshot_base64 AS url, created_at FROM design_screenshots '
         'WHERE design_type=? AND target_id=? ORDER BY page_number',

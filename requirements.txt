@@ -7,6 +7,7 @@ qrcode==8.2
 reportlab==4.0.7
 gunicorn==21.2.0
 requests==2.32.3
+psycopg[binary]==3.2.3   # neon (DATABASE_URL)
 playwright==1.48.0   # broadsheet / gazette PDF (needs `playwright install chromium`)
 PyMuPDF==1.27.2.3    # fitz -- pdf_design_editor.py
 pypandoc==1.16.2     # desk_editor/serve.py document ingest

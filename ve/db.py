@@ -1,3 +1,4 @@
+import os
 import sqlite3
 
 from werkzeug.security import generate_password_hash
@@ -5,7 +6,14 @@ from werkzeug.security import generate_password_hash
 import ve_library
 
 
-def connect(path, timeout=30):
+def is_pg():
+    return bool(os.environ.get('DATABASE_URL'))
+
+
+def connect(path=None, timeout=30):
+    if is_pg():
+        from ve import pg
+        return pg.connect(os.environ['DATABASE_URL'])
     conn = sqlite3.connect(path, timeout=timeout)
     conn.row_factory = sqlite3.Row
     conn.execute('PRAGMA foreign_keys = ON')
@@ -15,6 +23,9 @@ def connect(path, timeout=30):
 
 
 def migrate(db):
+    # pg schema via ve_neon_copy.py
+    if is_pg():
+        return
     db.execute('''CREATE TABLE IF NOT EXISTS article_series (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
@@ -365,20 +376,12 @@ def migrate(db):
         UNIQUE(target_type, target_key)
     )''')
     if db.execute('SELECT COUNT(*) FROM users').fetchone()[0] == 0:
+        # first admin from .env
+        user, pw = os.environ.get('VE_ADMIN_USER'), os.environ.get('VE_ADMIN_PASSWORD')
+        if not (user and pw):
+            raise RuntimeError('no users: set VE_ADMIN_USER and VE_ADMIN_PASSWORD in .env')
         db.execute('INSERT INTO users (username,password_hash,role) VALUES (?,?,?)',
-            ['tve', generate_password_hash('h3ll0w0rld@th3v0ic33xpr3ss'), 'admin'])
-
-    old_admin = db.execute("SELECT id FROM users WHERE username='thevoiceexpress' AND role='admin'").fetchone()
-    if old_admin:
-        db.execute("UPDATE users SET username='tve', password_hash=? WHERE id=?",
-                   [generate_password_hash('h3ll0w0rld@th3v0ic33xpr3ss'), old_admin[0]])
-
-    mouli_author = db.execute("SELECT id FROM authors WHERE name='Mouli Sharma' LIMIT 1").fetchone()
-    if mouli_author:
-        exists = db.execute("SELECT 1 FROM users WHERE username='mouli'").fetchone()
-        if not exists:
-            db.execute('INSERT INTO users (username,password_hash,role,author_id) VALUES (?,?,?,?)',
-                ['mouli', generate_password_hash('tve_mouli2024'), 'editor', mouli_author[0]])
+            [user, generate_password_hash(pw), 'admin'])
     db.commit()
 
     db.execute('''CREATE TABLE IF NOT EXISTS site_pages (
@@ -392,7 +395,7 @@ def migrate(db):
 <p>We cover the stories that fall through institutional cracks — labour, state violence, student life, protest, culture, and whatever else needs to be said. We do not take advertising. We do not answer to institutions.</p>
 <p>After all, the truth takes time.</p>
 <h2>Our Team</h2>
-<p><strong>Mouli</strong> — Chief Editor, Journalist &amp; Creator of the Magazine<br/><strong>Mitali (Aayat Mahnoor)</strong> — Web Developer &amp; Website Maintainer (<a href="mailto:aayatmahnoor@proton.me">aayatmahnoor@proton.me</a>)</p>
+<p><strong>Mouli</strong> — Chief Editor, Journalist &amp; Creator of the Magazine<br/><strong>Aayat Mahnoor</strong> — Web Developer &amp; Website Maintainer (<a href="mailto:aayatmahnoor@proton.me">aayatmahnoor@proton.me</a>)</p>
 <h2>Contact</h2>
 <p>Email: <a href="mailto:thevoiceexpress@proton.me">thevoiceexpress@proton.me</a><br/>Read the magazine: <a href="https://emag.thevoiceexpress.in">emag.thevoiceexpress.in</a><br/>The Newsstand: <a href="https://newsstand.thevoiceexpress.in">newsstand.thevoiceexpress.in</a></p>"""
     _SUBMISSIONS_DEFAULT = """<p>We accept submissions all year round. Carefully read the classification criteria &amp; additional guidelines of all categories to ensure that your submission is relevant, &amp; please limit submissions to one at a time <em>per category</em>. All submissions are to be made via e-mail as a .docx (Word file) attachment to <a href="mailto:thevoiceexpress@proton.me">thevoiceexpress@proton.me</a> with ‘[INSERT CATEGORY] SUBMISSION’ as the subject. Please include a brief third-person bio (authors/whistleblowers concerned about identity may request anonymity).</p>
@@ -569,7 +572,7 @@ def migrate(db):
         )""")
     if 'error' not in cols('ebook_requests'):
         db.execute('ALTER TABLE ebook_requests ADD COLUMN error TEXT')
-    for _col, _decl in (('email', 'TEXT'), ('emailed_at', 'TEXT')):
+    for _col, _decl in (('email', 'TEXT'), ('emailed_at', 'TEXT'), ('creator', 'TEXT'), ('description', 'TEXT')):
         if _col not in cols('ebook_requests'):
             db.execute(f'ALTER TABLE ebook_requests ADD COLUMN {_col} {_decl}')
     db.execute('''

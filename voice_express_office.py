@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import json
 import os
 import socket
 import subprocess
@@ -64,7 +63,7 @@ class Office(tk.Tk):
         head = ttk.Frame(self, padding=(14, 12, 14, 8))
         head.pack(fill='x')
         ttk.Label(head, text='The Voice Express', style='Head.TLabel').pack(side='left')
-        ttk.Button(head, text='Push to sites', command=lambda: self.pipeline('publish')).pack(side='right')
+        ttk.Button(head, text='Publish', command=lambda: self.pipeline('publish')).pack(side='right')
         ttk.Separator(head, orient='vertical').pack(side='right', fill='y', padx=10)
         ttk.Button(head, text='Stop all', command=self.stop_all).pack(side='right')
         ttk.Button(head, text='Start all', command=self.start_all).pack(side='right', padx=(0, 6))
@@ -203,36 +202,9 @@ class Office(tk.Tk):
             cwd=BASE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, bufsize=1, encoding='utf-8', errors='replace',
             creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        lines = []
         for line in proc.stdout:
-            lines.append(line.rstrip())
             self.say(line.rstrip())
         proc.wait()
-        return proc.returncode, lines
-
-    @staticmethod
-    def _dry_counts(lines):
-        try:
-            start = lines.index('{')
-            return json.loads('\n'.join(lines[start:])).get('counts')
-        except (ValueError, TypeError):
-            return None
-
-    def _confirm_publish(self, counts):
-        if counts:
-            text = f"Reader ebooks deleted: {counts.get('would_prune', 0)}"
-        else:
-            text = 'Preview unavailable. Push anyway?'
-        answer = {}
-        done = threading.Event()
-
-        def ask():
-            answer['ok'] = messagebox.askokcancel('Push to sites', text)
-            done.set()
-
-        self.after(0, ask)
-        done.wait()
-        return answer['ok']
 
     def pipeline(self, action):
         if getattr(self, '_pipe_busy', False):
@@ -243,14 +215,6 @@ class Office(tk.Tk):
 
         def work():
             try:
-                if action == 'publish':
-                    code, lines = self._run_pipeline(['publish', '--dry-run'])
-                    if code != 0:
-                        self.say('Preview failed. Nothing ran.')
-                        return
-                    if not self._confirm_publish(self._dry_counts(lines)):
-                        self.say('Cancelled')
-                        return
                 self._run_pipeline([action])
             except Exception as e:
                 self.say(f'{action} failed: {e}')

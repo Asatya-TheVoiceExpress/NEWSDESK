@@ -45,7 +45,17 @@ python -m playwright install chromium
 
 Do not use a virtual environment. The launcher starts whichever `python` is on the PATH.
 
-## 4. Start the desk
+## 4. Add the .env file
+
+The database is online (Neon). The desk finds it through one line in a file named `.env` in the `VoiceExpress` folder:
+
+```
+DATABASE_URL=postgresql://...
+```
+
+The developer gives you the line. Never commit or email this file; Git ignores it. Without it, the desk falls back to a local SQLite file and you will not see the shared data.
+
+## 5. Start the desk
 
 Double-click **Voice Express Office.bat** in the `VoiceExpress` folder. A window opens with one row per tool.
 
@@ -67,7 +77,7 @@ The Reader site can take up to 20 seconds to appear the first time. That is norm
 
 Keep the launcher window open while you work. Closing it asks whether to stop the tools.
 
-## 5. First checks
+## 6. First checks
 
 1. Open the Reader site. You should see the front page with stories.
 2. Open the Desk Editor and click **Library**. You should see the article list.
@@ -76,11 +86,10 @@ Keep the launcher window open while you work. Closing it asks whether to stop th
 
 ## The database
 
-All content lives in one file, `voice_express.db`, in the `VoiceExpress` folder. It comes with the code when you clone it.
+All content lives in one online Postgres database on Neon. Every computer with the `.env` line sees and edits the same data, so both offices can work at once.
 
-- Use one machine for editing at a time. Two computers editing their own copies drift apart and cannot be merged.
-- Make a backup before any update or move: run `python ve_export.py`. It writes a dated zip that contains the database and uploaded images. `python ve_import.py <zip>` puts it back.
-- To move the desk to another computer, install as above, then restore the latest backup zip.
+- Uploaded images and built PDFs are still files in the `static` folder of the computer that made them. Until they move to online storage, publish from one computer.
+- The old local file is kept as `voice_express.sqlite-2026-12-24.db` as a backup. It no longer changes.
 
 ## Update the code
 

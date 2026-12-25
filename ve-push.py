@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os, re, sys, json, shutil, argparse, stat, time, sqlite3, urllib.parse
 import html as _html_mod
+import ve.db as _ve_db
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(BASE, 'emag')
@@ -272,8 +273,7 @@ def dump_letters():
     if not os.path.exists(db_path):
         write_json('letters.json', [])
         return 0
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    conn = _ve_db.connect(db_path)
     try:
         has_flag = 'is_public' in {r[1] for r in conn.execute('PRAGMA table_info(letters)')}
         where = ('WHERE is_public=1' if has_flag else "WHERE source='sheet'")
@@ -301,8 +301,7 @@ def dump_reader_state():
     if not os.path.exists(db_path):
         write_json('reader_state.json', {})
         return 0
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
+    conn = _ve_db.connect(db_path)
     state = {}
 
     def bucket(user, key):

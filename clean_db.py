@@ -38,7 +38,7 @@ def main():
     open(DB, 'w').close()
     import app
     print('fresh database ->', DB)
-    print('done. admin: tve / h3ll0w0rld@th3v0ic33xpr3ss  ->  start with: python app.py')
+    print('done. admin from VE_ADMIN_USER/VE_ADMIN_PASSWORD in .env  ->  start with: python app.py')
 
 if __name__ == '__main__':
     main()

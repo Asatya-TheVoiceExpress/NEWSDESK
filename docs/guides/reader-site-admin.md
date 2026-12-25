@@ -26,10 +26,10 @@ Every article shows its tags as small chips at the bottom of the article page. A
 
 ### What happens to reader input
 
-1. The online emag and Newsstand take no reader input for now. Comments, letters, likes, subscriptions and ebook requests there are off until the new online backend is in place.
-2. On localhost, readers' comments and letters go straight into the database.
+1. Comments, letters, likes, subscriptions, messages and ebook requests from the online emag and Newsstand go straight into the database (Neon) through the reader Worker. Nothing to collect.
+2. New comments wait for moderation. New letters show on the letters page at once; use **Remove from letters page** in Social Manager to hide one.
 3. Moderate in Social Manager (tabs **Users**, **Comments**, **Letters**).
-4. In Newsroom, press **Push to sites** to rebuild the emag and the Newsstand.
+4. In Newsroom, press **Publish** to rebuild the emag and the Newsstand.
 
 On localhost, comments and letters also appear directly in the Editorial Desk (see below).
 
@@ -135,7 +135,7 @@ Do not write passwords in shared notes or messages.
 
 - The first load can take up to 20 seconds while the page prepares. Wait for the LOADING VOICE EXPRESS screen to go away. This is normal.
 - A blank page: wait the full 20 seconds, then reload. Try a different browser tab. If it stays blank, tell the developer.
-- Content looks old, or a change is missing on the reader-facing sites: run **Push to sites** in Newsroom. Publish rebuilds the emag and the Newsstand, and a reply or moderation decision only reaches readers after it.
+- Content looks old, or a change is missing on the reader-facing sites: run **Publish** in Newsroom. Publish rebuilds the emag and the Newsstand, and a reply or moderation decision only reaches readers after it.
 - A comment you approved does not show for readers: it needs the next Publish.
 - The desk says "Staff access required": you are signed in with a reader account, or not signed in. Sign out and sign in with a staff account.
 - No Users section: only admins see it.

@@ -231,58 +231,25 @@ function runView(){
   const v=$('#view'); v.textContent='';
   const tb=el('div','tb');
   const mk=(id,label,cls)=>{ const b=el('button',cls||'',label); b.id=id; tb.appendChild(b); return b; };
-  const bP=mk('bP','Push to sites','primary');
-  const bU=mk('bU','Upload sites');
+  const bP=mk('bP','Publish','primary');
   const status=el('span','hint'); tb.appendChild(status);
   v.appendChild(tb);
   const sites=el('div','sites'); sites.id='sites'; v.appendChild(sites); drawSites();
-  const panel=el('div','panel'); panel.id='panel'; panel.hidden=true; v.appendChild(panel);
   const log=el('div','log'); log.id='log'; log.hidden=true; v.appendChild(log);
 
-  const all=[bP,bU];
-  const start = async (action,dry)=>{
-    all.forEach(b=>b.disabled=true);
-    panel.hidden=true; panel.textContent='';
+  const all=[bP];
+  bP.onclick=async ()=>{
+    bP.disabled=true;
     log.hidden=false; log.textContent=''; seen=0;
     status.textContent='Starting…';
     try{
-      const r=await j('/api/run/'+action+(dry?'?dry=1':''),{method:'POST'});
-      if(r.error){ status.textContent=r.error; all.forEach(b=>b.disabled=false); return; }
+      const r=await j('/api/run/publish',{method:'POST'});
+      if(r.error){ status.textContent=r.error; bP.disabled=false; return; }
       jobId=r.job_id;
-      watch(status,all,dry?(d)=>preview(action,d):null);
-    }catch(e){ status.textContent='failed: '+e.message; all.forEach(b=>b.disabled=false); }
+      watch(status,all);
+    }catch(e){ status.textContent='Failed: '+e.message; bP.disabled=false; }
   };
-  const preview = (action,d)=>{
-    panel.textContent=''; panel.hidden=false;
-    const res=d.result||{}, c=res.counts;
-    if(action==='upload'){
-      const S=res.sites||[];
-      panel.appendChild(el('h3',null,'Upload sites'));
-      panel.appendChild(table(['Site','Changed files','Commits waiting','Too big'],
-        S.map(x=>[x.name,{n:x.changed},{n:x.ahead},(x.too_big||[]).length?x.too_big.join(', '):'—'])));
-      if(!S.some(x=>x.changed||x.ahead)){ panel.appendChild(el('p','hint','Nothing to upload')); return; }
-      return confirmRow(action);
-    }
-    if(!c){ panel.appendChild(el('p',null,'Preview failed. Nothing was changed.')); return; }
-    const st=o=>Object.keys(o||{}).length?Object.entries(o).map(([k,n])=>n+' '+(k||'(none)')).join(', '):'none';
-    panel.appendChild(el('h3',null,'Push to sites'));
-    panel.appendChild(table(['Step','Count'],[
-      ['Reader ebooks deleted',{n:c.would_prune}],
-      ['Rebuild emag and Newsstand','yes']]));
-    panel.appendChild(el('p','hint',`Ebook requests: ${st(c.ebook_requests)} · Comments: ${st(c.comments)} · Subscribers: ${num(c.newsletter_subscribers)}`));
-    confirmRow(action);
-  };
-  const confirmRow = action=>{
-    const row=el('div','tb');
-    const ok=el('button','primary','Run'); ok.id='bConfirm';
-    const no=el('button',null,'Cancel'); no.id='bCancel';
-    ok.onclick=()=>{ start(action,false); };
-    no.onclick=()=>{ panel.hidden=true; panel.textContent=''; status.textContent='Cancelled'; };
-    row.appendChild(ok); row.appendChild(no); panel.appendChild(row);
-  };
-  bP.onclick=()=>start('publish',true);
-  bU.onclick=()=>start('upload',true);
-  if(jobId) watch(status,all);
+  if(jobId){ bP.disabled=true; seen=0; watch(status,all); }
 }
 async function drawSites(){
   const box=$('#sites'); if(!box) return;
@@ -292,7 +259,7 @@ async function drawSites(){
     S.map(x=>x.ok?[x.name,{n:x.changed},{n:x.ahead},fmt(x.last_at)]:[x.name,'not a git repo','','']));
   box.appendChild(t);
 }
-function watch(status,btns,onDone){
+function watch(status,btns){
   clearInterval(poll);
   const log=$('#log'); if(log) log.hidden=false;
   poll=setInterval(async ()=>{
@@ -312,7 +279,6 @@ function watch(status,btns,onDone){
       clearInterval(poll); poll=null; jobId=null;
       (btns||[]).forEach(b=>b.disabled=false);
       drawSites();
-      if(onDone) onDone(d);
     }
   },900);
 }

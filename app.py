@@ -380,6 +380,8 @@ def get_db():
     return _ve_db.connect(DATABASE)
 
 def init_db():
+    if _ve_db.is_pg():
+        return
     db = get_db()
     with open('schema.sql', 'r') as f:
         db.executescript(f.read())
@@ -588,6 +590,39 @@ def article_to_dict(a, db):
             d['section_slug'] = sec['slug']
     return d
 
+def articles_to_dicts(rows, db):
+    """article_to_dict, batched."""
+    out = [dict(r) for r in rows]
+    ids = [d['id'] for d in out]
+    if not ids:
+        return out
+    ph = ','.join('?' * len(ids))
+    tags, auth = {}, {}
+    for t in db.execute(f'SELECT at2.article_id AS _aid, t.* FROM tags t JOIN article_tags at2 ON t.id=at2.tag_id '
+                        f'WHERE at2.article_id IN ({ph})', ids).fetchall():
+        t = dict(t)
+        tags.setdefault(t.pop('_aid'), []).append(t)
+    for a in db.execute(f'''SELECT aa.article_id AS _aid, aa.author_id AS id, au.name, aa.role, aa.sort_order,
+            au.role AS position, au.bio, au.avatar_url, au.social_twitter, au.social_instagram
+            FROM article_authors aa JOIN authors au ON au.id=aa.author_id
+            WHERE aa.article_id IN ({ph}) ORDER BY aa.sort_order, aa.author_id''', ids).fetchall():
+        a = dict(a)
+        auth.setdefault(a.pop('_aid'), []).append(a)
+    series = {r['id']: r for r in db.execute('SELECT id, title, slug FROM article_series').fetchall()}
+    secs = {r['id']: r for r in db.execute('SELECT id, name, slug FROM sections').fetchall()}
+    for d in out:
+        d['tags'] = tags.get(d['id'], [])
+        d['authors'] = auth.get(d['id'], []) if _ve_library else \
+            [{k: a[k] for k in ('id', 'name', 'role', 'sort_order')} for a in auth.get(d['id'], [])]
+        d['byline_auto'] = compose_byline(d['authors'])
+        s = series.get(d.get('series_id'))
+        if s:
+            d['series_title'], d['series_slug'] = s['title'], s['slug']
+        sec = secs.get(d.get('section_id'))
+        if sec and 'section_name' not in d:
+            d['section_name'], d['section_slug'] = sec['name'], sec['slug']
+    return out
+
 def record_history(db, article_id, action, language=None):
     uid = session.get('user_id')
     if not uid: return
@@ -712,7 +747,7 @@ def get_articles():
             q += ' AND a.id IN (SELECT at2.article_id FROM article_tags at2 JOIN tags t ON t.id=at2.tag_id WHERE t.slug=? OR t.name=?)'
             p += [tag, tag]
         q += ' ORDER BY a.is_featured DESC, a.published_at DESC LIMIT ? OFFSET ?'; p += [limit, offset]
-        return jsonify([article_to_dict(r, db) for r in db.execute(q, p).fetchall()])
+        return jsonify(articles_to_dicts(db.execute(q, p).fetchall(), db))
     except Exception as e:
         return jsonify({'error': str(e)}), 500
     finally:
@@ -734,13 +769,13 @@ def get_article(aid):
             'SELECT * FROM annotations WHERE article_id=? AND user_id=? ORDER BY created_at', [aid, _uid]).fetchall()] if _uid else []
         art['citations']   = [dict(c) for c in db.execute('SELECT * FROM citations WHERE article_id=? ORDER BY citation_number', [aid]).fetchall()]
         art['corrections'] = [dict(c) for c in db.execute('SELECT * FROM corrections WHERE article_id=? ORDER BY published_at DESC', [aid]).fetchall()]
-        art['available_languages'] = [t['language'] for t in db.execute('SELECT language FROM translations WHERE article_id=?', [aid]).fetchall()]
+        art['available_languages'] = [t['language'] for t in db.execute('SELECT language FROM translations WHERE article_id=? ORDER BY id', [aid]).fetchall()]
         related = {}
         if art.get('category_id'):
             for r in db.execute('''SELECT a.id,a.title,a.slug,a.excerpt,a.featured_image,a.published_at,a.reading_time,au.name as author_name
                 FROM articles a LEFT JOIN authors au ON a.author_id=au.id
                 WHERE a.category_id=? AND a.id!=? AND a.status='published'
-                ORDER BY a.published_at DESC LIMIT 4''', [art['category_id'], aid]).fetchall():
+                ORDER BY a.published_at DESC, a.id LIMIT 4''', [art['category_id'], aid]).fetchall():
                 related[r['id']] = dict(r)
         tag_ids = [t['id'] for t in art.get('tags', [])]
         if tag_ids:
@@ -749,7 +784,7 @@ def get_article(aid):
                 FROM articles a JOIN article_tags at2 ON a.id=at2.article_id
                 LEFT JOIN authors au ON a.author_id=au.id
                 WHERE at2.tag_id IN ({ph}) AND a.id!=? AND a.status='published'
-                GROUP BY a.id ORDER BY COUNT(*) DESC, a.published_at DESC LIMIT 4''', tag_ids + [aid]).fetchall():
+                GROUP BY a.id, au.name ORDER BY COUNT(*) DESC, a.published_at DESC, a.id LIMIT 4''', tag_ids + [aid]).fetchall():
                 if r['id'] not in related: related[r['id']] = dict(r)
         art['related'] = list(related.values())[:6]
         try:
@@ -992,10 +1027,12 @@ def get_authors():
     db = get_db()
     try:
         rows = db.execute('SELECT * FROM authors ORDER BY name').fetchall()
+        n = {r[0]: r[1] for r in db.execute(
+            "SELECT author_id, COUNT(*) FROM articles WHERE status='published' GROUP BY author_id").fetchall()}
         result = []
         for r in rows:
             a = dict(r)
-            a['article_count'] = db.execute("SELECT COUNT(*) FROM articles WHERE author_id=? AND status='published'", [a['id']]).fetchone()[0]
+            a['article_count'] = n.get(a['id'], 0)
             result.append(a)
         return jsonify(result)
     finally:
@@ -1697,7 +1734,7 @@ def newsletter_months():
               UNION ALL
               SELECT substr(entry_date,1,7) AS ym, 0 AS ac, COUNT(*) AS cc FROM column_entries
                 WHERE status='published' GROUP BY ym
-            ) GROUP BY ym ORDER BY ym DESC''').fetchall()
+            ) u GROUP BY ym ORDER BY ym DESC''').fetchall()
         pub_covers = _newsletter_covers(db)
         out = []
         for r in rows:
@@ -2125,7 +2162,7 @@ def list_columns():
 def get_column(slug):
     db = get_db()
     try:
-        row = db.execute('SELECT * FROM columns WHERE slug=? OR id=?', [slug, slug]).fetchone()
+        row = db.execute('SELECT * FROM columns WHERE slug=? OR CAST(id AS TEXT)=?', [slug, slug]).fetchone()
         if not row: return jsonify({'error': 'Not found'}), 404
         if row['is_private'] and session.get('role') not in ('admin', 'editor'):
             return jsonify({'error': 'Not found'}), 404
@@ -2217,8 +2254,8 @@ def column_calendar(cid):
         if ym: q += " AND entry_date LIKE ?"; p.append(ym + '%')
         q += ' ORDER BY entry_date, sort_order'
         out = {}
-        for r in db.execute(q, p).fetchall():
-            out.setdefault(r['entry_date'], []).append(_entry_dict(db, r, with_panels=False))
+        for d in _ve_repo.entry_dicts(db, db.execute(q, p).fetchall(), with_panels=False, with_names=True):
+            out.setdefault(d['entry_date'], []).append(d)
         return jsonify(out)
     finally:
         db.close()
@@ -2277,7 +2314,9 @@ def delete_column_entry(eid):
 
 def _entry_to_article(db, col, entry, byline):
     body = entry['body'] or ''
-    panels = db.execute('SELECT * FROM column_panels WHERE entry_id=? ORDER BY sort_order, id', [entry['id']]).fetchall()
+    pre = isinstance(entry, dict) and 'panels' in entry
+    panels = entry['panels'] if pre else \
+        db.execute('SELECT * FROM column_panels WHERE entry_id=? ORDER BY sort_order, id', [entry['id']]).fetchall()
     if panels:
         gtype = entry['layout'] if entry['layout'] in ('comic', 'grid', 'sequence') else 'grid'
         figs = []
@@ -2295,8 +2334,8 @@ def _entry_to_article(db, col, entry, byline):
             'excerpt': entry['subtitle'] or '', 'featured_image': entry['cover_image'] or '',
             'byline_auto': byline, 'author_name': byline, 'byline': byline,
             'category_name': col['title'], 'published_at': entry['entry_date'],
-            'tag_ids': _ve_tags.entry_tag_ids(db, entry['id']),
-            'tags': _ve_tags.entry_tag_names(db, entry['id'])}
+            'tag_ids': entry['tag_ids'] if pre else _ve_tags.entry_tag_ids(db, entry['id']),
+            'tags': entry['tags'] if pre else _ve_tags.entry_tag_names(db, entry['id'])}
 
 @app.route('/api/columns/<int:cid>/booklet', methods=['GET', 'POST'])
 def column_booklet(cid):
@@ -2318,7 +2357,7 @@ def column_booklet(cid):
         if frm: q += " AND substr(entry_date,1,10)>=?"; p.append(frm)
         if to:  q += " AND substr(entry_date,1,10)<=?"; p.append(to)
         q += " ORDER BY entry_date, sort_order"
-        entries = db.execute(q, p).fetchall()
+        entries = _ve_repo.entry_dicts(db, db.execute(q, p).fetchall(), with_panels=True, with_names=True)
         if not entries:
             return jsonify({'error': 'No published entries to compile'}), 400
         arts = [_entry_to_article(db, col, e, byline) for e in entries]
@@ -2462,7 +2501,8 @@ def record_puzzle_complete():
         db.execute('''INSERT INTO user_puzzle_completions (user_id,puzzle_type,puzzle_date,difficulty,elapsed,completed_at)
             VALUES (?,?,?,?,?,?)
             ON CONFLICT(user_id,puzzle_type,puzzle_date,difficulty) DO UPDATE SET
-            elapsed=MIN(elapsed,excluded.elapsed),completed_at=excluded.completed_at''',
+            elapsed=CASE WHEN excluded.elapsed < user_puzzle_completions.elapsed THEN excluded.elapsed ELSE user_puzzle_completions.elapsed END,
+            completed_at=excluded.completed_at''',
             [uid, data.get('type',''), data.get('date',''), data.get('difficulty',''),
              data.get('elapsed',0), datetime.utcnow().isoformat()])
         db.commit(); return jsonify({'success': True})
@@ -2745,10 +2785,10 @@ def get_author_contributions(aid):
             return jsonify({'translated': [], 'edited': [], 'user_id': None})
         uid = user['id']
         translated = db.execute('''SELECT DISTINCT a.id,a.title,a.slug,a.featured_image,a.published_at,
-            t.language,t.translator_name,a.reading_time,au.name as original_author
+            t.language,t.translator_name,a.reading_time,au.name as original_author,t.id AS tid
             FROM translations t JOIN articles a ON t.article_id=a.id
             LEFT JOIN authors au ON a.author_id=au.id
-            WHERE t.translator_id=? ORDER BY t.rowid DESC''', [uid]).fetchall()
+            WHERE t.translator_id=? ORDER BY t.id DESC''', [uid]).fetchall()
         edited = db.execute('''SELECT DISTINCT a.id,a.title,a.slug,a.featured_image,a.published_at,
             h.edited_at,h.action,a.reading_time,au.name as author_name
             FROM article_history h JOIN articles a ON h.article_id=a.id
@@ -2846,7 +2886,7 @@ def analytics_locations():
         ips = set()
         for tbl in ('comments','letters'):
             try:
-                for r in db.execute(f'SELECT DISTINCT ip_address FROM {tbl} WHERE ip_address IS NOT NULL AND ip_address != ""').fetchall():
+                for r in db.execute(f"SELECT DISTINCT ip_address FROM {tbl} WHERE ip_address IS NOT NULL AND ip_address != ''").fetchall():
                     ips.add(r['ip_address'])
             except Exception: pass
         public_ips = [ip for ip in ips if ip and not ip.startswith(('127.','10.','192.168.','::1'))]
@@ -2864,7 +2904,9 @@ def analytics_locations():
                 with _ur.urlopen(req, timeout=8) as resp:
                     for r in _json.loads(resp.read()):
                         if r.get('status') == 'success':
-                            db.execute('INSERT OR REPLACE INTO ip_geo_cache (ip,country,country_code,city,lat,lon,cached_at) VALUES (?,?,?,?,?,?,?)',
+                            db.execute('INSERT INTO ip_geo_cache (ip,country,country_code,city,lat,lon,cached_at) VALUES (?,?,?,?,?,?,?) '
+                                       'ON CONFLICT(ip) DO UPDATE SET country=excluded.country,country_code=excluded.country_code,'
+                                       'city=excluded.city,lat=excluded.lat,lon=excluded.lon,cached_at=excluded.cached_at',
                                 [r['query'],r.get('country'),r.get('countryCode'),r.get('city'),r.get('lat'),r.get('lon'),datetime.utcnow().isoformat()])
                             cached[r['query']] = r
                 db.commit()
@@ -3595,7 +3637,7 @@ by the microscopic cogs, for the microscopic cogs.</p>
   <div class="about-team-role">Chief Editor, Journalist &amp; Creator of the Magazine</div>
 </div>
 <div class="about-team-member">
-  <div class="about-team-name">Mitali (Aayat Mahnoor)</div>
+  <div class="about-team-name">Aayat Mahnoor</div>
   <div class="about-team-role">Web Developer &amp; Website Maintainer</div>
   <div class="about-team-contact"><a href="mailto:aayatmahnoor@proton.me">aayatmahnoor&#64;proton.me</a></div>
 </div>
@@ -4360,7 +4402,7 @@ def list_publications():
     db = get_db()
     try:
         rows = db.execute(
-            "SELECT * FROM publications WHERE is_visible=1 ORDER BY created_at DESC"
+            "SELECT * FROM publications WHERE is_visible=1 ORDER BY created_at DESC, id"
         ).fetchall()
         return jsonify({'publications': [dict(r) for r in rows]})
     except Exception as e:
@@ -4375,7 +4417,7 @@ def list_publications_admin():
     db = get_db()
     try:
         rows = db.execute(
-            "SELECT * FROM publications ORDER BY created_at DESC"
+            "SELECT * FROM publications ORDER BY created_at DESC, id"
         ).fetchall()
         return jsonify({'publications': [dict(r) for r in rows]})
     except Exception as e:
@@ -4658,4 +4700,4 @@ if __name__ == '__main__':
                 _reload_excludes.append(os.path.join(_sp, '*'))
     except Exception:
         pass
-    app.run(debug=True, port=5000, exclude_patterns=_reload_excludes)
+    app.run(debug=os.environ.get('VE_DEBUG') == '1', port=5000, exclude_patterns=_reload_excludes)

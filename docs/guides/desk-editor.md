@@ -70,7 +70,7 @@ Set both in the **Document** tab. The section name shows in the bottom bar.
 3. If no tag has exactly that name, the list offers a "Create" line. Click it to make a new tag and add it.
 4. Click the x on a tag to remove it from this article.
 
-Tags are saved with the article. Use **Push to sites** in Newsroom to update the public sites. Clean up duplicates under **Tags & sections**, **Tags**.
+Tags are saved with the article. Use **Publish** in Newsroom to update the public sites. Clean up duplicates under **Tags & sections**, **Tags**.
 
 ## Series
 
@@ -191,7 +191,7 @@ Click **Preview**. The article is saved, then opens in a new browser tab. A popu
 1. Click **Publish** (or Ctrl+Enter). It needs a title, a section and a featured image; if one is missing a message names it. The status becomes "Published" and the article is saved. If **Publish date** is empty it is set to now. The message that follows has **Undo** and **Open Newsroom**.
 2. To change the date, edit **Publish date** under **Story → Publishing**.
 3. To unpublish, set **Status** to "Draft" under **Story → Publishing** and click **Save**. Or use **Unpublish** in the Library.
-4. Publishing marks the article live in the database. The emag and Newsstand are rebuilt by **Push to sites** in Newsroom.
+4. Publishing marks the article live in the database. The emag and Newsstand are rebuilt by **Publish** in Newsroom.
 
 ## Library
 
@@ -261,7 +261,7 @@ Click **Pages**. The list has About and Submissions, plus any others.
 1. Pick a page. Edit **Page title** and **Page content**. The bar has B, I, H2, paragraph, bullet list and link.
 2. Click **Save page**.
 3. **+ New page** asks for a title and, optionally, a slug (the address). The slug is made from the title if left blank.
-4. Use **Push to sites** in Newsroom to update the public site.
+4. Use **Publish** in Newsroom to update the public site.
 
 ## Settings
 
@@ -282,7 +282,7 @@ Open **Desk ▾ → Import from Word…** and choose a file: .docx, .doc, .rtf, 
 ## When something looks wrong
 
 - "Not saved": click **Retry** in the message, or **Save**. If it keeps failing, the Desk Editor server may have stopped. Copy your text somewhere safe before reloading.
-- Changes not on the public site: run **Push to sites** in Newsroom. Publishing alone does not update it.
+- Changes not on the public site: run **Publish** in Newsroom. Publishing alone does not update it.
 - Image missing after save: photo blocks without an image are removed on save. Add the image first.
 - A dot on a tab means unsaved changes.
 - Tag not in the list: type its name and choose the Create line.

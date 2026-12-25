@@ -29,6 +29,7 @@ PAGES = [  # path, title, blurb
     ('newsletter', 'Newsletter', ''), ('authors', 'Contributors', ''), ('about', 'About', ''),
     ('submissions', 'Submission Guidelines', ''), ('letters', 'Letters', ''), ('puzzles', 'Puzzles', ''),
 ]
+PROFILE = re.compile(r'/(guest-)?authors?/|muckrack\.com/|linkedin\.com/|orcid\.org/|//(www\.)?(x|twitter|instagram|github)\.com/', re.I)
 HIDDEN = [('search', 'Search'), ('ebook', 'Create Ebook')]
 
 esc = lambda v: html.escape(str(v or ''), quote=True)
@@ -379,6 +380,7 @@ def build(out, track, cname=None):
         article(s, a)
 
     # writers
+    cols = s.read('columns.json') or []
     seen = {}
     for au in s.authors:
         p = author_path(au)
@@ -389,7 +391,9 @@ def build(out, track, cname=None):
                                                      for c in a.get('authors') or [])]
         wrote, helped = mine(True), [a for a in mine(False)]
         helped = [a for a in helped if a not in wrote]
-        same = [l['url'] for l in au.get('links') or []]
+        links = [l['url'] for l in au.get('links') or []]
+        same = [u for u in links if PROFILE.search(u)]
+        mycols = [c for c in cols if any(x.get('id') == au['id'] for x in c.get('authors') or [])]
         if au.get('social_twitter'):
             same.append('https://x.com/' + au['social_twitter'].lstrip('@'))
         if au.get('social_instagram'):
@@ -405,19 +409,20 @@ def build(out, track, cname=None):
         if img:
             ld['image'] = s.abs(img)
         body = head(au['name'], f'<div class="page-sub">{esc(au.get("role"))}</div>') + f'<p>{esc(au.get("bio"))}</p>'
-        body += ''.join(f'<p><a rel="me" href="{esc(u)}">{esc(u)}</a></p>' for u in same)
+        body += ''.join(f'<p><a rel="me" href="{esc(u)}">{esc(u)}</a></p>' for u in dict.fromkeys(links + same))
+        if mycols:
+            body += '<h2>Columns</h2><ul>' + ''.join(f'<li><a href="/column/{enc(c["slug"])}/">{esc(c["title"])}</a></li>' for c in mycols) + '</ul>'
         body += (f'<h2>Stories</h2>{s.listing(wrote)}' if wrote else '') + (f'<h2>Contributed to</h2>{s.listing(helped)}' if helped else '')
         fp = p.strip('/') + '/feed.xml'
         extra = f'<link rel="alternate" type="application/rss+xml" title="{esc(au["name"])}" href="{esc(s.base)}/{esc(fp)}">' if wrote else ''
         s.page(p, au['name'], au.get('bio') or f'{au["name"]} at {SITE}.', body + '</div>', kind='profile', head=extra,
                image=s.card('author-' + (slug_of(au['name']) or str(au['id'])), img, au['name']),
                ld={'@context': 'https://schema.org', '@type': 'ProfilePage', 'mainEntity': ld},
-               index=bool(wrote or helped))
+               index=bool(wrote or helped or mycols))
         if wrote:
             feed(s, urllib.parse.unquote(fp), f'{au["name"]} — {SITE}', p, wrote)
 
     # columns
-    cols = s.read('columns.json') or []
     clist = ''
     for c in cols:
         cp = f'/column/{enc(c["slug"])}/'

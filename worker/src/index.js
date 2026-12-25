@@ -1,5 +1,6 @@
 // reader api: emag + newsstand -> neon
 import { neon } from '@neondatabase/serverless';
+import { AwsClient } from 'aws4fetch';
 
 const NOW = () => new Date().toISOString().slice(0, 19).replace('T', ' ');
 const S = (v, n = 2000) => String(v ?? '').trim().slice(0, n);
@@ -28,11 +29,47 @@ function target(p) {
 
 const artId = (t) => (t.kind === 'article' && /^\d+$/.test(t.ref) ? Number(t.ref) : null);
 
-async function readLib(sql, u) {
-  const r = await sql`SELECT username, library FROM newsstand_accounts WHERE lower(username)=lower(${u})`;
-  if (!r.length) return null;
-  try { return { username: r[0].username, library: JSON.parse(r[0].library || '[]') }; }
-  catch { return { username: r[0].username, library: [] }; }
+// auth: neon auth session -> reader row
+const HANDLE = /^[A-Za-z0-9_.-]{2,40}$/;
+const libOf = (t) => { try { return JSON.parse(t || '[]'); } catch { return []; } };
+
+async function who(req, env, sql) {
+  const ck = req.headers.get('cookie') || '';
+  if (!ck.includes('session_token')) return null;
+  const r = await fetch(env.NEON_AUTH_URL + '/get-session', { headers: { cookie: ck } });
+  const d = r.ok ? await r.json().catch(() => null) : null;
+  const u = d && d.user;
+  if (!u) return null;
+  let row = (await sql`SELECT username, library FROM newsstand_accounts WHERE auth_id=${u.id}`)[0];
+  if (!row) {
+    const want = HANDLE.test(u.name || '') ? u.name : 'reader';
+    const clash = (await sql`SELECT 1 FROM newsstand_accounts WHERE lower(username)=lower(${want})`).length;
+    const name = clash ? `${want}-${u.id.slice(0, 4)}` : want;
+    await sql`INSERT INTO newsstand_accounts (username,library,hearts,created_at,auth_id)
+      VALUES (${name}, '[]', 0, ${NOW()}, ${u.id}) ON CONFLICT DO NOTHING`;
+    row = (await sql`SELECT username, library FROM newsstand_accounts WHERE auth_id=${u.id}`)[0];
+  }
+  return row ? { id: u.id, email: u.email, username: row.username, library: libOf(row.library) } : null;
+}
+
+// auth: /auth/* -> neon auth (first-party cookie on our domain)
+async function authProxy(req, env, url) {
+  const h = new Headers();
+  for (const k of ['cookie', 'origin', 'content-type', 'accept', 'user-agent', 'referer', 'authorization',
+    'access-control-request-method', 'access-control-request-headers']) {
+    if (req.headers.get(k)) h.set(k, req.headers.get(k));
+  }
+  const r = await fetch(env.NEON_AUTH_URL + url.pathname.slice(5) + url.search, {
+    method: req.method, headers: h, redirect: 'manual',
+    body: req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer(),
+  });
+  const out = new Headers(r.headers);
+  const cookies = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : [];
+  if (cookies.length) {
+    out.delete('set-cookie');
+    for (const c of cookies) out.append('set-cookie', c.replace(/;\s*Domain=[^;]*/i, ''));
+  }
+  return new Response(r.body, { status: r.status, headers: out });
 }
 
 const ACTIONS = {
@@ -54,33 +91,26 @@ const ACTIONS = {
     return { ok: true };
   },
 
-  signup: async (sql, p) => {
-    const u = S(p.username, 60);
-    if (!u) return { ok: false, error: 'empty' };
-    if (await readLib(sql, u)) return { ok: false, error: 'taken' };
-    await sql`INSERT INTO newsstand_accounts (username,library,hearts,created_at) VALUES (${u}, '[]', 0, ${NOW()})`;
-    return { ok: true, username: u, library: [] };
+  // auth: handle-only accounts gone; sign in via /auth
+  signup: async () => ({ ok: false, error: 'use_email' }),
+  login: async () => ({ ok: false, error: 'use_email' }),
+
+  me: async (sql, p, ip, me) => (me ? { ok: true, username: me.username, email: me.email, library: me.library } : { ok: false, error: 'signed_out' }),
+
+  handle_free: async (sql, p) => {
+    const u = S(p.handle, 60);
+    if (!HANDLE.test(u)) return { ok: false, error: 'bad' };
+    const r = await sql`SELECT 1 FROM newsstand_accounts WHERE lower(username)=lower(${u})`;
+    return { ok: true, free: !r.length };
   },
 
-  login: async (sql, p) => {
-    const u = S(p.username, 60);
-    if (!u) return { ok: false, error: 'empty' };
-    const r = await readLib(sql, u);
-    return r ? { ok: true, ...r } : { ok: false, error: 'nouser' };
-  },
+  getlib: async (sql, p, ip, me) => (me ? { ok: true, library: me.library } : { ok: false, error: 'signed_out' }),
 
-  getlib: async (sql, p) => {
-    const r = await readLib(sql, S(p.username, 60));
-    return r ? { ok: true, library: r.library } : { ok: false, error: 'nouser' };
-  },
-
-  savelib: async (sql, p) => {
-    const u = S(p.username, 60);
-    if (!u) return { ok: false, error: 'empty' };
-    let lib = S(p.library, 20000) || '[]';
+  savelib: async (sql, p, ip, me) => {
+    if (!me) return { ok: false, error: 'signed_out' };
+    const lib = S(p.library, 20000) || '[]';
     try { JSON.parse(lib); } catch { return { ok: false, error: 'bad library' }; }
-    await sql`INSERT INTO newsstand_accounts (username,library,hearts,created_at) VALUES (${u}, ${lib}, 0, ${NOW()})
-      ON CONFLICT (username) DO UPDATE SET library=excluded.library`;
+    await sql`UPDATE newsstand_accounts SET library=${lib} WHERE auth_id=${me.id}`;
     return { ok: true };
   },
 
@@ -165,9 +195,50 @@ const ACTIONS = {
   },
 };
 
+// files: /f/<key> -> private b2, edge cache
+const FILE_KEY = /^(uploads|media|publications|web\/uploads)\/[\w.\-]+$/;
+const PASS = ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified'];
+let b2;
+
+async function files(req, env, ctx, url) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('method', { status: 405 });
+  const key = url.pathname.slice(3);
+  if (!FILE_KEY.test(key) || key.includes('..')) return new Response('not found', { status: 404 });
+  const ver = url.searchParams.get('v');
+  const dl = url.searchParams.get('dl');
+  const range = req.headers.get('range');
+  const cache = caches.default;
+  const ckey = new Request(url.origin + url.pathname + (ver ? '?v=' + encodeURIComponent(ver) : ''));
+  let res = range ? null : await cache.match(ckey);
+  if (!res) {
+    b2 = b2 || new AwsClient({ accessKeyId: env.B2_KEY_ID, secretAccessKey: env.B2_APP_KEY, service: 's3', region: env.B2_REGION });
+    const up = await b2.fetch(`${env.B2_ENDPOINT}/${env.B2_BUCKET}/${key}`, {
+      method: req.method, headers: range ? { range } : {},
+    });
+    if (up.status === 404 || up.status === 403) return new Response('not found', { status: 404 });
+    if (!up.ok) return new Response('upstream ' + up.status, { status: 502 });
+    const h = new Headers();
+    for (const k of PASS) if (up.headers.get(k)) h.set(k, up.headers.get(k));
+    h.set('cache-control', ver ? 'public, max-age=31536000, immutable' : 'public, max-age=86400');
+    h.set('access-control-allow-origin', '*');
+    h.set('access-control-expose-headers', 'content-length, content-range, accept-ranges');
+    h.set('x-content-type-options', 'nosniff');
+    res = new Response(up.body, { status: up.status, headers: h });
+    if (up.status === 200 && req.method === 'GET') ctx.waitUntil(cache.put(ckey, res.clone()));
+  }
+  if (dl) {
+    res = new Response(res.body, res);
+    const name = key.split('/').pop().replace(/[^\w.\-]/g, '_');
+    res.headers.set('content-disposition', `attachment; filename="${name}"`);
+  }
+  return res;
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/f/')) return files(req, env, ctx, url);
+    if (url.pathname.startsWith('/auth/')) return authProxy(req, env, url);
     let p = Object.fromEntries(url.searchParams);
     if (req.method === 'OPTIONS') return out({ ok: true });
     if (req.method === 'POST') {
@@ -179,7 +250,12 @@ export default {
     if (!fn) return out({ ok: false, error: 'unknown action: ' + action }, cb, 404);
     const ip = req.headers.get('cf-connecting-ip') || '';
     try {
-      return out(await fn(neon(env.DATABASE_URL), p, ip), cb);
+      const sql = neon(env.DATABASE_URL);
+      // auth: no claimed names
+      const me = await who(req, env, sql);
+      p.username = me ? me.username : '';
+      p.user = p.username;
+      return out(await fn(sql, p, ip, me), cb);
     } catch (e) {
       console.error(action, e);
       return out({ ok: false, error: 'server error' }, cb, 500);

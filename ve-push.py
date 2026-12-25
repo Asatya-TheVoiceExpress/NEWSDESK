@@ -2,6 +2,8 @@
 import os, re, sys, json, shutil, argparse, stat, time, sqlite3, urllib.parse
 import html as _html_mod
 import ve.db as _ve_db
+import ve.files as _files
+import ve.seo as _seo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 OUT  = os.path.join(BASE, 'emag')
@@ -20,6 +22,20 @@ DAILY_TOPICS = ['history','science','nature','art','music','film','literature',
   'theatre','poetry','democracy','climate','innovation','tradition','discovery']
 
 UPLOAD_RE = re.compile(r'/static/uploads/[\w.\-]+')
+
+# files: worker (b2) or site repo
+FILES = _files.base()
+WEB_UPLOADS = os.path.join(BASE, 'static', '_web', 'uploads')
+
+
+def site_url(sub, fn, lead='/'):
+    if FILES and not _files.is_page(fn):
+        return _files.url(f'{sub}/{fn}', os.path.join(BASE, 'static', sub, fn))
+    return f'{lead}static/{sub}/{fn}'
+
+
+def ships(fn):
+    return not FILES or _files.is_page(fn)
 
 
 def log(msg):
@@ -222,7 +238,7 @@ def dump_data(client):
         for ext in ('pdf', 'html'):
             fp = os.path.join(media_dir, f'{bfile}.{ext}')
             if os.path.exists(fp):
-                m['broadsheet_file'] = f'/static/media/{bfile}.{ext}'
+                m['broadsheet_file'] = site_url('media', f'{bfile}.{ext}')
                 break
         sfile = f'broadsheet_scroll_{m["year"]}_{m["month"]:02d}.html'
         sp = os.path.join(media_dir, sfile)
@@ -260,7 +276,7 @@ def dump_data(client):
             continue
         for sub in ('publications', 'media'):
             if os.path.exists(os.path.join(BASE, 'static', sub, fn)):
-                p['download_url'] = f"/static/{sub}/{fn}"
+                p['download_url'] = site_url(sub, fn)
                 break
     write_json('publications.json', pubs)
     counts['publications'] = len(pubs)
@@ -355,7 +371,7 @@ def dump_reader_state():
                 if fn:
                     for sub in ('publications', 'media'):
                         if os.path.exists(os.path.join(BASE, 'static', sub, fn)):
-                            url = f'static/{sub}/{fn}'
+                            url = site_url(sub, fn, lead='')
                             break
                 b.append({'title': r['title'],
                           'status': r['status'] if url else 'pending',
@@ -492,6 +508,23 @@ def rewrite_image_refs(renames):
     return hits
 
 
+def point_uploads_at_files():
+    hits = 0
+    for root, _, fns in os.walk(DATA):
+        for fn in fns:
+            if not fn.endswith('.json'):
+                continue
+            fp = os.path.join(root, fn)
+            with open(fp, encoding='utf-8') as f:
+                txt = f.read()
+            new = txt.replace('/static/uploads/', FILES + 'web/uploads/')
+            if new != txt:
+                with open(fp, 'w', encoding='utf-8') as f:
+                    f.write(new)
+                hits += 1
+    return hits
+
+
 READER_DESK_CSS = """
 .ve-desk{position:fixed;right:1rem;bottom:1rem;z-index:9999;font-family:var(--fb,inherit);}
 .ve-desk-pill{background:#111;color:#fff;border:1px solid #111;border-radius:2rem;
@@ -520,6 +553,8 @@ READER_DESK_CSS = """
 .ve-desk-reply{margin:.35rem 0;padding:.4rem .5rem;background:#f6f6f6;
   border-left:2px solid #111;font-size:.8rem;white-space:pre-wrap;}
 .ve-desk-link{display:inline-block;margin-left:.4rem;font-size:.78rem;}
+button.ve-desk-link{display:block;margin:.45rem 0 0;padding:0;background:none;border:0;color:inherit;
+  text-decoration:underline;cursor:pointer;}
 .ve-desk-when{color:#888;font-size:.7rem;margin-top:.2rem;}
 @media (prefers-color-scheme:dark){
   .ve-desk-panel{background:#141414;color:#eee;border-color:#eee;}
@@ -573,17 +608,19 @@ def copy_static_assets(articles, authors, columns, pubs, newsletter_months=()):
             if not fn:
                 continue
             if os.path.exists(os.path.join(pub_src, fn)):
-                copy_asset(os.path.join(pub_src, fn), pub_dst)
+                if ships(fn):
+                    copy_asset(os.path.join(pub_src, fn), pub_dst)
             else:
                 referenced_media.add(fn)
 
     for fn in referenced_media:
         src = os.path.join(media_src, fn)
-        if os.path.exists(src):
+        if os.path.exists(src) and ships(fn):
             copy_asset(src, media_dst)
 
     upload_src = os.path.join(BASE, 'static', 'uploads')
-    upload_dst = os.path.join(OUT, 'static', 'uploads')
+    upload_dst = WEB_UPLOADS if FILES else os.path.join(OUT, 'static', 'uploads')
+    keep = (lambda p: p) if FILES else track
     blobs = []
     for a in articles:
         blobs += [a.get('featured_image', ''), a.get('content', '')]
@@ -626,14 +663,14 @@ def copy_static_assets(articles, authors, columns, pubs, newsletter_months=()):
             except OSError:
                 pass
         if done:
-            track(done)
+            keep(done)
             if os.path.basename(done) != fn:
                 renames[fn] = os.path.basename(done)
             skipped += 1
             n += 1
             continue
         r = copy_web_image(src, dst)
-        track(alt if (r and r[1].endswith('.jpg')) else dst)
+        keep(alt if (r and r[1].endswith('.jpg')) else dst)
         if r:
             renames[r[0]] = r[1]
         n += 1
@@ -653,6 +690,7 @@ def copy_frontend():
         copy_asset(os.path.join(JSX_SRC, name), os.path.join(js_dst, name))
 
     copy_asset(SHIM_SRC, os.path.join(js_dst, SHIM_OUT))
+    copy_asset(os.path.join(BASE, 've_auth.js'), os.path.join(js_dst, 've_auth.js'))
 
     cfg_src = os.path.join(BASE, 'voiceexpressstand', 'config.json')
     if os.path.exists(cfg_src):
@@ -663,7 +701,7 @@ def copy_frontend():
     build = time.strftime('%Y%m%d%H%M%S')
     scripts = ['10-core.jsx', SHIM_OUT, '20-cards.jsx', '30-read.jsx', '40-pages.jsx',
                '55-columns.jsx', '57-forms.jsx', '60-admin.jsx', '70-puzzles.jsx', '80-rest.jsx']
-    tags = '\n'.join(f'<script type="text/babel" src="static/js/{s}?v={build}"></script>' for s in scripts)
+    tags = '\n'.join(f'<script type="text/babel" src="/static/js/{s}?v={build}"></script>' for s in scripts)
     html = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -671,8 +709,8 @@ def copy_frontend():
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="description" content="Voice Express — Independent journalism. Truth Takes Time.">
 <title>Voice Express — Truth Takes Time</title>
-<link rel="icon" type="image/png" href="static/tve_logo.png">
-<link rel="apple-touch-icon" href="static/tve_logo.png">
+<link rel="icon" type="image/png" href="/static/tve_logo.png">
+<link rel="apple-touch-icon" href="/static/tve_logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400;1,700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
@@ -681,8 +719,9 @@ def copy_frontend():
 <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin></script>
 <script src="https://unpkg.com/@babel/standalone@8.0.4/babel.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script>window.VE={{product:"full",build:"{build}",caps:{{admin:false,accounts:false,server_render:false}}}};</script>
-<link rel="stylesheet" href="static/css/app.css?v={build}">
+<script>window.VE={{product:"full",build:"{build}",files:{json.dumps(FILES)},caps:{{admin:false,accounts:false,server_render:false}}}};</script>
+<link rel="stylesheet" href="/static/css/app.css?v={build}">
+<script src="/static/js/ve_auth.js?v={build}"></script>
 </head>
 <body>
 <div id="root"></div>
@@ -727,7 +766,10 @@ def main():
     n_lt = dump_letters()
     n_rs = dump_reader_state()
     n_up = copy_static_assets(articles, authors, columns, pubs, newsletters)
+    if FILES:
+        log(f'  files via {FILES} -- repointed {point_uploads_at_files()} data file(s)')
     copy_frontend()
+    log(f'  pages: {_seo.build(OUT, track, cname)}')
 
     open(track(os.path.join(OUT, '.nojekyll')), 'w').close()
     if cname:

@@ -1,5 +1,16 @@
 name = "ve-reader-api"
 main = "src/index.js"
 compatibility_date = "2024-12-01"
+workers_dev = true
+
+# api.thevoiceexpress.in: api + /auth + /f (same site as emag/newsstand)
+routes = [{ pattern = "api.thevoiceexpress.in", custom_domain = true }]
 
 # DATABASE_URL: wrangler secret put DATABASE_URL
+
+# files: /f/<key> from private b2 (secrets B2_KEY_ID, B2_APP_KEY = ve-worker-read)
+[vars]
+B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
+B2_BUCKET = "voice-express-files"
+B2_REGION = "us-east-005"
+NEON_AUTH_URL = "https://ep-mute-dawn-biftgkxq.neonauth.c-5.ap-southeast-1.aws.neon.tech/neondb/auth"

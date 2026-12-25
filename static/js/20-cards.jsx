@@ -10,12 +10,12 @@ function CImg({a,minH}){
 
 function ACard({a,size='md',setView,go,featured}){
   const nav=()=>{go(a);setView('article');};
-  const goSect=e=>{e.stopPropagation();if(a.section_slug)setView(a.section_slug);};
-  const goCat =e=>{e.stopPropagation();if(a.category_slug)setView(a.category_slug);};
+  const goSect=()=>{if(a.section_slug)setView(a.section_slug);};
+  const goCat =()=>{if(a.category_slug)setView(a.category_slug);};
   const labels=(
     <div className="c-labels">
-      {a.section_name&&<span className="c-sect" onClick={goSect}>{a.section_name}</span>}
-      {a.category_name&&<span className="c-cat-badge" onClick={goCat}>{a.category_name}</span>}
+      {a.section_name&&<Lnk to={viewHref(a.section_slug)} className="c-sect" on={goSect}>{a.section_name}</Lnk>}
+      {a.category_name&&<Lnk to={viewHref(a.category_slug)} className="c-cat-badge" on={goCat}>{a.category_name}</Lnk>}
       {!a.section_name&&!a.category_name&&<span className="c-cat-badge">Uncategorised</span>}
     </div>
   );
@@ -25,9 +25,9 @@ function ACard({a,size='md',setView,go,featured}){
         <CImg a={a} minH={300}/>
         <div className="c-body">
           {labels}
-          <div className="c-title xl" onClick={nav}>{a.title}</div>
+          <Lnk block to={articleHref(a)} className="c-title xl" on={nav}>{a.title}</Lnk>
           <div className="c-exc">{a.excerpt||strip(a.content||'').slice(0,225)}</div>
-          <div className="tags">{safe(a.tags).slice(0,3).map(t=><span key={t.id} className="tag">{t.name}</span>)}</div>
+          <div className="tags">{safe(a.tags).slice(0,3).map(t=><Lnk key={t.id} to={tagHref(t.name)} className="tag">{t.name}</Lnk>)}</div>
           <div className="c-meta">
             <span>{a.author_name}</span><span className="dot">·</span>
             <span>{fmtDate(a.published_at)}</span><span className="dot">·</span>
@@ -42,7 +42,7 @@ function ACard({a,size='md',setView,go,featured}){
       <CImg a={a}/>
       <div className="c-body">
         {labels}
-        <div className={`c-title ${size}`} onClick={nav}>{a.title}</div>
+        <Lnk block to={articleHref(a)} className={`c-title ${size}`} on={nav}>{a.title}</Lnk>
         <div className="c-exc">{a.excerpt||strip(a.content||'').slice(0,165)}</div>
         <div className="c-meta">
           <span>{a.author_name}</span><span className="dot">·</span>

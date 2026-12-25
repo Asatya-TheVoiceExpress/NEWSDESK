@@ -7,7 +7,8 @@
     "deploy": "wrangler deploy"
   },
   "dependencies": {
-    "@neondatabase/serverless": "0.10.4"
+    "@neondatabase/serverless": "0.10.4",
+    "aws4fetch": "1.0.20"
   },
   "devDependencies": {
     "wrangler": "3.99.0"

@@ -278,6 +278,31 @@ def compose_byline(authors):
     return ' - '.join(p for p in parts if p)
 
 
+# editor-only etc
+def credit_author_names(db, arts):
+    ids = [a['id'] for a in arts if a.get('id')]
+    if not ids:
+        return arts
+    ph = ','.join('?' * len(ids))
+    creds = {}
+    for r in db.execute(f'''SELECT aa.article_id, au.name, aa.role FROM article_authors aa
+            JOIN authors au ON au.id=aa.author_id WHERE aa.article_id IN ({ph})
+            ORDER BY aa.sort_order, aa.author_id''', ids).fetchall():
+        creds.setdefault(r['article_id'], []).append(dict(r))
+    for a in arts:
+        cr = creds.get(a.get('id'))
+        if cr and not any((c['role'] or 'author') in ('author', 'co-author') for c in cr):
+            a['author_name'] = compose_byline(cr)
+    return arts
+
+
+_HAS_CREDIT = re.compile(r'(By|As told to|%s) ' % '|'.join(map(re.escape, _ROLE_BYLINE.values())))
+
+
+def by_prefix(name):
+    return '' if _HAS_CREDIT.match(name or '') else 'By '
+
+
 def derive_entry(db, fn, abs_path):
     if fn.endswith('.dtp.json'):
         return None

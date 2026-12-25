@@ -22,6 +22,7 @@ if BASE not in sys.path:
 import make_magazine as mm
 from bs4 import BeautifulSoup
 import ve.db as _ve_db
+from ve_library import by_prefix as _by_prefix, credit_author_names as _credit_names
 import ve.paths as _ve_paths
 import ve.tags as _ve_tags
 from ve import fonts as _ve_fonts
@@ -339,7 +340,7 @@ def get_article(article_id):
     db = get_db()
     try:
         row = db.execute(_ART_SQL + ' WHERE a.id=?', [article_id]).fetchone()
-        return _art_row_to_dict(row) if row else None
+        return _art_row_to_dict(_credit_names(db, [dict(row)])[0]) if row else None
     finally:
         db.close()
 
@@ -349,7 +350,7 @@ def get_articles_for_month(ym):
     try:
         rows = db.execute(_ART_SQL + " WHERE a.status='published' AND strftime('%Y-%m', a.published_at)=? "
                                       "ORDER BY a.published_at", [ym]).fetchall()
-        return [_art_row_to_dict(r) for r in rows]
+        return [_art_row_to_dict(r) for r in _credit_names(db, [dict(r) for r in rows])]
     finally:
         db.close()
 
@@ -360,7 +361,7 @@ def get_articles_for_range(date_from, date_to):
         rows = db.execute(_ART_SQL + " WHERE a.status='published' "
                                       "AND date(a.published_at) BETWEEN date(?) AND date(?) "
                                       "ORDER BY a.published_at", [date_from, date_to]).fetchall()
-        return [_art_row_to_dict(r) for r in rows]
+        return [_art_row_to_dict(r) for r in _credit_names(db, [dict(r) for r in rows])]
     finally:
         db.close()
 
@@ -373,7 +374,7 @@ def get_articles_by_ids(ids):
     try:
         qs = ','.join('?' * len(ids))
         rows = db.execute(_ART_SQL + f' WHERE a.id IN ({qs})', ids).fetchall()
-        by_id = {r['id']: _art_row_to_dict(r) for r in rows}
+        by_id = {r['id']: _art_row_to_dict(r) for r in _credit_names(db, [dict(r) for r in rows])}
         return [by_id[i] for i in ids if i in by_id]
     finally:
         db.close()
@@ -2244,7 +2245,7 @@ def _story(a: dict, static_root: str, lead: bool = False) -> dict:
 def _lead_banner(h: dict) -> str:
     kick = f'<div class="bs-kicker">{_esc(h["kicker"])}</div>' if h['kicker'] else ''
     deck = f'<p class="bs-banner-deck">{_esc(h["deck"])}</p>' if h['deck'] else ''
-    by   = f'<div class="bs-byline">By {_esc(h["byline"])}</div>' if h['byline'] else ''
+    by   = f'<div class="bs-byline">{_by_prefix(h["byline"])}{_esc(h["byline"])}</div>' if h['byline'] else ''
     hero = f'<figure class="bs-banner-hero"><img src="{h["featured"]}" alt=""></figure>' if h['featured'] else ''
     return (f'<div class="bs-banner">{kick}<h2 class="bs-banner-hl">{_esc(h["title"])}</h2>'
             f'{deck}{by}{hero}</div>')
@@ -2253,7 +2254,7 @@ def _bs_render_head(h: dict) -> str:
     cls  = 'bs-head bs-head-lead' if h['lead'] else 'bs-head'
     kick = f'<div class="bs-kicker">{_esc(h["kicker"])}</div>' if h['kicker'] else ''
     deck = f'<p class="bs-deck">{_esc(h["deck"])}</p>' if h['deck'] else ''
-    by   = f'<div class="bs-byline">By {_esc(h["byline"])}</div>' if h['byline'] else ''
+    by   = f'<div class="bs-byline">{_by_prefix(h["byline"])}{_esc(h["byline"])}</div>' if h['byline'] else ''
     return f'<div class="{cls}">{kick}<h2 class="bs-hl">{_esc(h["title"])}</h2>{deck}{by}</div>'
 
 class _Packer:

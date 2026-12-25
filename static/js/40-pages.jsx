@@ -94,7 +94,7 @@ function TimelinePage({setView,go}){
                 {label}
               </div>
               {items.map(a=>(
-                <div key={a.id} className="tl-entry" onClick={()=>{go(a);setView('article');}}>
+                <Lnk block key={a.id} to={articleHref(a)} className="tl-entry" on={()=>{go(a);setView('article');}}>
                   <div className="tl-date">{fmtShort(a.published_at)}</div>
                   <div>
                     <div className="tl-title">{a.title}</div>
@@ -104,7 +104,7 @@ function TimelinePage({setView,go}){
                       {a.location_name&&<span> · {a.location_name}</span>}
                     </div>
                   </div>
-                </div>
+                </Lnk>
               ))}
             </div>
           ))}
@@ -306,7 +306,8 @@ function NewsletterPage({setView,go,toast,currentUser}){
   const load=async()=>{
     setLoading(true);
     try{
-      const tgt=window.__nlGoto; window.__nlGoto=null;
+      const ym=/^(\d{4})-(\d{2})$/.exec(window.__nlYm||'');
+      const tgt=window.__nlGoto||(ym&&{year:+ym[1],month:+ym[2]}); window.__nlGoto=null;
       const [curr,months,rng]=await Promise.all([
         (tgt?API.get(`/api/newsletters/${tgt.year}/${tgt.month}`):API.get('/api/newsletters/current')).catch(()=>null),
         API.get('/api/newsletters/months').catch(()=>[]),
@@ -317,6 +318,11 @@ function NewsletterPage({setView,go,toast,currentUser}){
     setLoading(false);
   };
   useEffect(()=>{load();},[]);
+  useEffect(()=>{
+    if(!nl||!nl.year)return;
+    window.__nlYm=`${nl.year}-${String(nl.month).padStart(2,'0')}`;
+    history.replaceState(history.state,'',`/newsletter/${window.__nlYm}/`);
+  },[nl&&nl.year,nl&&nl.month]);
 
   const goMonth=async(y,m)=>{
     if(m<1){y--;m=12;} if(m>12){y++;m=1;}
@@ -423,11 +429,11 @@ function NewsletterPage({setView,go,toast,currentUser}){
 
           <div className="nl-grid">
             {safe(c.articles).map((a,i)=>(
-              <div key={a.id} className={`nl-art${i===0?' nl-feat':''}`}
-                onClick={()=>{go(a);setView('article');}}>
+              <Lnk block key={a.id} to={articleHref(a)} className={`nl-art${i===0?' nl-feat':''}`}
+                on={()=>{go(a);setView('article');}}>
                 {a.featured_image&&(
                   <img className="nl-art-thumb"
-                    src={a.featured_image.startsWith('/')?a.featured_image:'/static/uploads/'+a.featured_image}
+                    src={uploadUrl(a.featured_image)}
                     alt={a.title}
                     onError={e=>e.target.style.display='none'}/>
                 )}
@@ -435,9 +441,9 @@ function NewsletterPage({setView,go,toast,currentUser}){
                   <div className="nl-art-cat">{a.category_name||'Report'}</div>
                   <div className="nl-art-title">{a.title}</div>
                   <div className="nl-art-exc">{a.excerpt||strip(a.content||'').slice(0,185)}</div>
-                  <div className="nl-art-meta">By {a.author_name||a.byline||'—'} · {fmtShort(a.published_at)}</div>
+                  <div className="nl-art-meta">{byName(a.author_name||a.byline||'—')} · {fmtShort(a.published_at)}</div>
                 </div>
-              </div>
+              </Lnk>
             ))}
             {!safe(c.articles).length&&(
               <div style={{padding:'2rem',color:'var(--g500)',gridColumn:'1/-1',textAlign:'center',fontStyle:'italic',fontSize:'1rem'}}>
@@ -451,11 +457,10 @@ function NewsletterPage({setView,go,toast,currentUser}){
               <div className="sec-lbl"><span>From the Columns</span></div>
               <div className="nl-cols">
                 {safe(c.columns).map(e=>(
-                  <div key={e.id} className="nl-col-entry"
-                    onClick={()=>{setView('columns');}}
-                    title={`${e.column_title} — open columns`}>
+                  <Lnk block key={e.id} to={`/column/${enc(e.column_slug)}/${e.id}/`} className="nl-col-entry"
+                    title={e.column_title}>
                     {e.cover_image&&<img className="nl-col-thumb"
-                      src={e.cover_image.startsWith('/')?e.cover_image:'/static/uploads/'+e.cover_image}
+                      src={uploadUrl(e.cover_image)}
                       alt={e.title} onError={ev=>ev.target.style.display='none'}/>}
                     <div className="nl-col-body">
                       <div className="nl-art-cat">{e.column_title}</div>
@@ -463,7 +468,7 @@ function NewsletterPage({setView,go,toast,currentUser}){
                       {e.subtitle&&<div className="nl-art-exc">{e.subtitle}</div>}
                       <div className="nl-art-meta">{fmtShort(e.entry_date)}</div>
                     </div>
-                  </div>
+                  </Lnk>
                 ))}
               </div>
             </div>
@@ -533,7 +538,7 @@ function AuthorProfilePage({author,onBack,setView,go}){
   return(
     <div className="ap-wrap">
       {onBack&&<div style={{textAlign:'left',marginBottom:'1.2rem'}}>
-        <button className="btn-o" onClick={onBack}>← All Contributors</button>
+        <Lnk to="/authors/" className="btn-o" on={onBack}>← All Contributors</Lnk>
       </div>}
       <div className="ap-av">
         {author.avatar_url
@@ -589,7 +594,7 @@ function AuthorProfilePage({author,onBack,setView,go}){
       {tab==='translated'&&(
         <div style={{textAlign:'left'}}>
           {safe(contrib.translated).map(a=>(
-            <div key={`${a.id}-${a.language}`} className="sr-item" style={{cursor:'pointer'}} onClick={()=>{go(a);setView('article');}}>
+            <Lnk block key={`${a.id}-${a.language}`} to={articleHref(a)} className="sr-item" on={()=>{go(a);setView('article');}}>
               <div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'.55rem',color:'var(--g500)',textTransform:'uppercase',letterSpacing:'.08em',marginBottom:'.15rem'}}>
                   {LANGS[a.language]||a.language} translation · original by {a.original_author}
@@ -598,7 +603,7 @@ function AuthorProfilePage({author,onBack,setView,go}){
                 <div style={{fontFamily:'var(--fm)',fontSize:'.6rem',color:'var(--g400)',marginTop:'.15rem'}}>{fmtDate(a.published_at)}</div>
               </div>
               {a.featured_image&&<img className="sr-thumb" src={a.featured_image} alt="" onError={e=>e.target.style.display='none'}/>}
-            </div>
+            </Lnk>
           ))}
         </div>
       )}
@@ -606,7 +611,7 @@ function AuthorProfilePage({author,onBack,setView,go}){
       {tab==='edited'&&(
         <div style={{textAlign:'left'}}>
           {safe(contrib.edited).map(a=>(
-            <div key={`${a.id}-${a.edited_at}`} className="sr-item" style={{cursor:'pointer'}} onClick={()=>{go(a);setView('article');}}>
+            <Lnk block key={`${a.id}-${a.edited_at}`} to={articleHref(a)} className="sr-item" on={()=>{go(a);setView('article');}}>
               <div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'.55rem',color:'var(--g500)',textTransform:'uppercase',letterSpacing:'.08em',marginBottom:'.15rem'}}>
                   Edited · original by {a.author_name}
@@ -615,7 +620,7 @@ function AuthorProfilePage({author,onBack,setView,go}){
                 <div style={{fontFamily:'var(--fm)',fontSize:'.6rem',color:'var(--g400)',marginTop:'.15rem'}}>{fmtDate(a.edited_at)}</div>
               </div>
               {a.featured_image&&<img className="sr-thumb" src={a.featured_image} alt="" onError={e=>e.target.style.display='none'}/>}
-            </div>
+            </Lnk>
           ))}
         </div>
       )}
@@ -623,25 +628,22 @@ function AuthorProfilePage({author,onBack,setView,go}){
   );
 }
 
-function AuthorsPage({setView,go,initAuthorId,onAuthorShown}){
+function AuthorsPage({setView,go,initAuthorId}){
   const [authors,setAuthors]=useState([]);
-  const [selected,setSelected]=useState(null);
   const [loading,setLoading]=useState(true);
+  const selected=initAuthorId?authors.find(a=>authorSlug(a.name)===initAuthorId||String(a.id)===String(initAuthorId)):null;
   useEffect(()=>{
-    API.get('/api/authors').then(d=>{
-      const list=safe(d);
-      setAuthors(list);
-      setLoading(false);
-      if(initAuthorId){
-        const found=list.find(a=>a.id===initAuthorId||a.id===parseInt(initAuthorId));
-        if(found){setSelected(found);window.scrollTo(0,0);onAuthorShown&&onAuthorShown();}
-      }
-    }).catch(()=>setLoading(false));
+    API.get('/api/authors').then(d=>{setAuthors(safe(d));setLoading(false);}).catch(()=>setLoading(false));
   },[]);
+  useEffect(()=>{
+    if(!selected)return;
+    document.title=`${selected.name} — The Voice Express`;
+    if(authorHref(selected)!==location.pathname)history.replaceState(history.state,'',authorHref(selected));
+  },[selected&&selected.id]);
   if(loading)return <div className="loading">Loading Authors</div>;
   if(selected)return(
     <div className="page">
-      <AuthorProfilePage author={selected} onBack={()=>{setSelected(null);window.scrollTo(0,0);}} setView={setView} go={go}/>
+      <AuthorProfilePage author={selected} onBack={()=>setView('authors')} setView={setView} go={go}/>
     </div>
   );
   return(
@@ -651,14 +653,14 @@ function AuthorsPage({setView,go,initAuthorId,onAuthorShown}){
         {authors.map(a=>{
           const typeLabel=AUTHOR_TYPES.find(t=>t.value===a.author_type)?.label||'';
           return(
-            <div key={a.id} className="au-card" onClick={()=>{setSelected(a);window.scrollTo(0,0);}}>
+            <Lnk block key={a.id} to={authorHref(a)} className="au-card">
               <Avatar author={a} size={62}/>
               <div className="au-name" style={{marginTop:'.62rem',fontSize:'1.06rem'}}>{a.name}</div>
               {typeLabel&&<div style={{fontFamily:'var(--fm)',fontSize:'.54rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--g500)',marginBottom:'.1rem'}}>{typeLabel}</div>}
               <div className="au-role">{a.role}</div>
               <div className="au-bio" style={{marginTop:'.32rem',fontSize:'.85rem'}}>{(a.bio||'').slice(0,115)}{(a.bio||'').length>115?'…':''}</div>
               <div style={{fontFamily:'var(--fm)',fontSize:'.56rem',color:'var(--g500)',marginTop:'.52rem'}}>{a.article_count} published {a.article_count===1?'story':'stories'}</div>
-            </div>
+            </Lnk>
           );
         })}
         {!authors.length&&<div style={{padding:'2rem',fontStyle:'italic',color:'var(--g500)',gridColumn:'1/-1'}}>No authors yet. Add them in Admin → Authors.</div>}
@@ -849,7 +851,7 @@ function SearchPage({query:initQ,setView,go}){
           {hasFilters&&<div className="adv-results-hdr">{loading?'Searching…':`${results.length} result${results.length!==1?'s':''}`}</div>}
           {!hasFilters&&<div style={{fontFamily:'var(--fb)',fontStyle:'italic',color:'var(--g500)',padding:'2rem 0',fontSize:'1rem'}}>Type a search term, pick an author, select tags, or drop a location pin.</div>}
           {results.map(a=>(
-            <div key={a.id} className="sr-item" onClick={()=>{go(a);setView('article');}}>
+            <Lnk block key={a.id} to={articleHref(a)} className="sr-item" on={()=>{go(a);setView('article');}}>
               <div>
                 <div style={{fontFamily:'var(--fm)',fontSize:'.55rem',letterSpacing:'.1em',textTransform:'uppercase',color:'var(--g500)',marginBottom:'.17rem'}}>{a.category_name}</div>
                 <div style={{fontFamily:'var(--fh)',fontSize:'1.02rem',fontWeight:700,lineHeight:1.3,marginBottom:'.28rem'}}>{a.title}</div>
@@ -857,7 +859,7 @@ function SearchPage({query:initQ,setView,go}){
                 <div style={{fontFamily:'var(--fm)',fontSize:'.56rem',color:'var(--g500)',textTransform:'uppercase',letterSpacing:'.04em',marginTop:'.38rem'}}>{a.author_name} · {fmtDate(a.published_at)}</div>
               </div>
               {a.featured_image&&<img className="sr-thumb" src={a.featured_image} alt="" onError={e=>e.target.style.display='none'}/>}
-            </div>
+            </Lnk>
           ))}
           {hasFilters&&!loading&&!results.length&&<div className="empty"><div className="empty-icon">⌕</div><div className="empty-title">Nothing found</div><div className="empty-sub">Adjust your filters or try different keywords</div></div>}
         </div>

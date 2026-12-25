@@ -8,6 +8,8 @@ function joinNames(names){
   if(names.length===1)return names[0];
   return names.slice(0,-1).join(', ')+' & '+names[names.length-1];
 }
+const HAS_CREDIT=/^(By|As told to|Photos by|Art by|Translation by|Edited by|Additional reporting by|Typeset by|Post-edited by) /;
+function byName(n){return HAS_CREDIT.test(n||'')?n:'By '+n;}
 function bylineCredits(authors){
   const groups={};
   (authors||[]).forEach(a=>{
@@ -175,8 +177,8 @@ function HomePage({setView,go,toast,sections}){
               {leadArt&&(
                 <>
                   <span className="bs-lead-kicker">{leadArt.section_name||leadArt.category_name||'Top Story'}</span>
-                  <div className="bs-lead-headline" onClick={()=>{go(leadArt);setView('article');}}>{leadArt.title}</div>
-                  <div className="bs-lead-byline">By {leadArt.author_name||'The Voice Express'} · {fmtDate(leadArt.published_at)}</div>
+                  <Lnk block to={articleHref(leadArt)} className="bs-lead-headline" on={()=>{go(leadArt);setView('article');}}>{leadArt.title}</Lnk>
+                  <div className="bs-lead-byline">{byName(leadArt.author_name||'The Voice Express')} · {fmtDate(leadArt.published_at)}</div>
                   {leadArt.featured_image&&<div className="bs-lead-img"><img src={leadArt.featured_image} alt={leadArt.title}/></div>}
                   <div className="bs-lead-standfirst">{leadArt.excerpt||strip(leadArt.content||'').slice(0,160)}</div>
                 </>
@@ -184,11 +186,11 @@ function HomePage({setView,go,toast,sections}){
             </div>
             <div className="bs-col bs-col-right">
               {rest.slice(sideStart,sideStart+2).map(a=>(
-                <div key={a.id} className="bs-brief" onClick={()=>{go(a);setView('article');}}>
+                <Lnk block key={a.id} to={articleHref(a)} className="bs-brief" on={()=>{go(a);setView('article');}}>
                   <div className="bs-brief-kicker">{a.section_name||a.category_name||'News'}</div>
                   <div className="bs-brief-title">{a.title}</div>
                   <div className="bs-brief-exc">{a.excerpt||strip(a.content||'').slice(0,80)}</div>
-                </div>
+                </Lnk>
               ))}
             </div>
           </div>
@@ -249,10 +251,10 @@ function HomePage({setView,go,toast,sections}){
               {fpTab==='sections'&&safe(sections).filter(s=>s.article_count>0).length>0&&(
                 <div className="bs-fp-sects">
                   {safe(sections).filter(s=>s.article_count>0).map(s=>(
-                    <div key={s.id} className="bs-fp-sect-chip" onClick={()=>setView(s.slug)}>
+                    <Lnk block key={s.id} to={viewHref(s.slug)} className="bs-fp-sect-chip" on={()=>setView(s.slug)}>
                       <span className="bs-fp-sect-name">{s.name}</span>
                       <span className="bs-fp-sect-ct">{s.article_count}</span>
-                    </div>
+                    </Lnk>
                   ))}
                 </div>
               )}
@@ -264,10 +266,10 @@ function HomePage({setView,go,toast,sections}){
       <div className="bs-divider">
         <span className="bs-divider-label">All Stories</span>
         <div className="bs-divider-rule"/>
-        <button className="bs-divider-act" onClick={()=>setView('library')}>Newsstand ↗</button>
-        <button className="bs-divider-act" onClick={()=>setView('map')}>Map ↗</button>
-        <button className="bs-divider-act" onClick={()=>setView('newsletter')}>Newsletter ↗</button>
-        <button className="bs-divider-act" onClick={()=>setView('authors')}>Contributors ↗</button>
+        <Lnk to={viewHref('library')} className="bs-divider-act" on={()=>setView('library')}>Newsstand ↗</Lnk>
+        <Lnk to={viewHref('map')} className="bs-divider-act" on={()=>setView('map')}>Map ↗</Lnk>
+        <Lnk to={viewHref('newsletter')} className="bs-divider-act" on={()=>setView('newsletter')}>Newsletter ↗</Lnk>
+        <Lnk to={viewHref('authors')} className="bs-divider-act" on={()=>setView('authors')}>Contributors ↗</Lnk>
         {hasCap('admin')&&<button className="bs-divider-act" onClick={()=>setView('admin')}>Admin ✦</button>}
       </div>
       <div className="bs-fold-outer">
@@ -379,12 +381,12 @@ function SeriesGrid({art,go,setView}){
       <div className="series-strip-hdr">Series: <strong>{art.series_title}</strong> · {articles.length} parts</div>
       <div className="series-parts">
         {articles.map((a,i)=>(
-          <div key={a.id}
+          <Lnk block key={a.id} to={articleHref(a)}
             className={`series-part${a.id===art.id?' cur':''}`}
-            onClick={()=>{if(a.id!==art.id){go(a);setView('article');window.scrollTo(0,0);}}}>
+            on={()=>{if(a.id!==art.id){go(a);setView('article');window.scrollTo(0,0);}}}>
             <div className="series-part-n">Part {a.series_order||i+1}</div>
             <div className="series-part-t">{a.title}</div>
-          </div>
+          </Lnk>
         ))}
       </div>
     </div>
@@ -590,9 +592,9 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
         <div className="art-nav-row">
           <button className="art-back" onClick={()=>goBack?goBack():setView(art.section_slug||art.category_slug||'home')}>‹ Back</button>
           <div className="breadcrumb">
-            <a onClick={()=>setView('home')}>Home</a>
+            <Lnk to="/" on={()=>setView('home')}>Home</Lnk>
             <span>›</span>
-            {art.category_name&&<><a onClick={()=>setView(art.category_slug)}>{art.category_name}</a><span>›</span></>}
+            {art.category_name&&<><Lnk to={viewHref(art.category_slug)} on={()=>setView(art.category_slug)}>{art.category_name}</Lnk><span>›</span></>}
             <span>{(art.title||'').slice(0,55)}{(art.title||'').length>55?'…':''}</span>
           </div>
         </div>
@@ -604,7 +606,7 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
             {art.series_order>0&&<span style={{fontFamily:'var(--fm)',fontSize:'.57rem',color:'var(--g500)',letterSpacing:'.06em',textTransform:'uppercase'}}>· Part {art.series_order}</span>}
           </div>
         )}
-        {art.category_name&&<div className="art-cat-lbl" onClick={()=>setView(art.category_slug)}>{art.category_name}</div>}
+        {art.category_name&&<div className="art-cat-lbl"><Lnk to={viewHref(art.category_slug)} on={()=>setView(art.category_slug)}>{art.category_name}</Lnk></div>}
         <h1 className="art-title">{title}</h1>
         {subtitle&&<div className="art-subtitle">{subtitle}</div>}
         {excerpt&&excerpt.trim()!==subtitle.trim()&&<div className="art-deck">{excerpt}</div>}
@@ -613,21 +615,18 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
             const writers=(art.authors||[]).filter(au=>!au.role||au.role==='author'||au.role==='co-author');
             const credits=bylineCredits(art.authors);
             const writerNode = art.byline
-              ? <strong
-                  style={{cursor:art.author_id&&goToAuthor?'pointer':'default'}}
-                  onClick={()=>art.author_id&&goToAuthor&&goToAuthor(art.author_id)}>{art.byline}</strong>
+              ? <strong>{writers.length?<Lnk to={authorHref(writers[0])} rel="author" on={()=>goToAuthor(writers[0])}>{art.byline}</Lnk>:art.byline}</strong>
               : (writers.length
                   ? <span>By {writers.map((au,i)=>(
                       <React.Fragment key={au.id}>
                         {i>0&&(i===writers.length-1?' & ':', ')}
-                        <strong style={{cursor:goToAuthor?'pointer':'default'}}
-                          onClick={()=>goToAuthor&&goToAuthor(au.id)}
-                          title={`All stories by ${au.name} →`}>{au.name}</strong>
+                        <strong><Lnk to={authorHref(au)} rel="author" on={()=>goToAuthor(au)}
+                          title={`All stories by ${au.name} →`}>{au.name}</Lnk></strong>
                       </React.Fragment>))}</span>
-                  : (art.author_name?<strong>By {art.author_name}</strong>:null));
+                  : (art.author_name&&!credits.length?<strong>{byName(art.author_name)}</strong>:null));
             return <>
               {writerNode}
-              {credits.map((c,i)=><em key={i} className="art-byline-credit"> — {c}</em>)}
+              {credits.map((c,i)=><em key={i} className="art-byline-credit">{(writerNode||i>0)&&' — '}{c}</em>)}
             </>;
           })()}
           {art.location_name&&<> — <em>{art.location_name}</em></>}
@@ -656,7 +655,8 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
           </div>
           <div className="art-metaright">
             <button className={`btn-s${readMode?' on':''}`} onClick={()=>setReadMode(v=>!v)} title="Toggle distraction-free reading">{readMode?'Exit Read Mode':'Read Mode'}</button>
-            <button className="btn-s" onClick={()=>window.open(hasCap('server_render')?'/api/articles/'+art.id+'/print':'static/media/gazette_'+art.id+'.html','_blank')} title="Download this article as a designed Gazette (logo cover, typeset, QR colophon)">Gazette ↓</button>
+            <button className="btn-s" onClick={()=>shareLink(articleHref(art),art.title,toast)} title="Share a link to this article">Share</button>
+            <a className="btn-s lnk" target="_blank" rel="noopener" href={hasCap('server_render')?'/api/articles/'+art.id+'/print':'/static/media/gazette_'+art.id+'.html'} title="Download this article as a designed Gazette (logo cover, typeset, QR colophon)">Gazette ↓</a>
             <button className={`btn-s${showAnns?' on':''}`} onClick={()=>setShowAnns(v=>!v)} title="View/add annotations">
               {showAnns?'Hide Notes':'Annotate'}{anns.length>0?` (${anns.length})`:''}
             </button>
@@ -703,7 +703,7 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
 
         {safe(art.tags).length>0&&(
           <div className="tags-sect tags" style={{paddingTop:'.8rem',borderTop:'var(--rt)'}}>
-            {art.tags.map(t=><span key={t.id} className="tag">{t.name}</span>)}
+            {art.tags.map(t=><Lnk key={t.id} to={tagHref(t.name)} className="tag">{t.name}</Lnk>)}
           </div>
         )}
 
@@ -711,9 +711,9 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
           <section className="credits-sect" aria-label="Credits">
             <h3 className="credits-h">Credits</h3>
             {creditPeople(art.authors).map(p=>(
-              <div key={p.id} className="author-card"
-                style={{cursor:goToAuthor?'pointer':'default',transition:'background .15s'}}
-                onClick={()=>goToAuthor&&goToAuthor(p.id)}
+              <Lnk block key={p.id} to={authorHref(p)} className="author-card"
+                style={{transition:'background .15s'}}
+                on={()=>goToAuthor(p)}
                 onMouseOver={e=>{if(goToAuthor)e.currentTarget.style.background='var(--g100)';}}
                 onMouseOut={e=>{e.currentTarget.style.background='';}}>
                 <Avatar author={p} size={64}/>
@@ -729,7 +729,7 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
                   )}
                   {goToAuthor&&<div className="au-more">View all stories →</div>}
                 </div>
-              </div>
+              </Lnk>
             ))}
           </section>
         ):art.author_name&&(
@@ -783,10 +783,10 @@ function ArticleView({article:init,setView,go,goBack,readMode,setReadMode,toast,
             <h3>Related Stories</h3>
             <div className="related-grid">
               {art.related.map(r=>(
-                <div key={r.id} className="rel-item" onClick={()=>{go(r);setView('article');window.scrollTo(0,0);}}>
+                <Lnk block key={r.id} to={articleHref(r)} className="rel-item" on={()=>{go(r);setView('article');window.scrollTo(0,0);}}>
                   <div className="rel-title">{r.title}</div>
                   <div className="rel-meta">{r.author_name}{r.author_name&&' · '}{fmtShort(r.published_at)}</div>
-                </div>
+                </Lnk>
               ))}
             </div>
           </div>

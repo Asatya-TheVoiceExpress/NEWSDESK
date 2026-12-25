@@ -43,7 +43,7 @@ function BookletPicker({ id, label, colTitle }) {
     <select className="bs-divider-act" defaultValue="" style={{ marginLeft: 'auto', cursor: 'pointer' }}
       onChange={e => { if (e.target.value) { window.open(e.target.value, '_blank'); e.target.value = ''; } }}>
       <option value="">{label || 'Booklet ↓'}</option>
-      {prebuilt.map(p => <option key={p.id} value={p.download_url.replace(/^\//, '')}>{trim(p.title)}</option>)}
+      {prebuilt.map(p => <option key={p.id} value={p.download_url}>{trim(p.title)}</option>)}
     </select>
   );
 }
@@ -68,7 +68,7 @@ function ColumnsPage({ setView, go }) {
 
 function ColumnNameplate({ col, onOpen, compact }) {
   return (
-    <div className={'col-plate' + (compact ? ' compact' : '')} onClick={onOpen} style={col.accent ? { '--accent': col.accent } : null}>
+    <Lnk block to={'/column/' + enc(col.slug) + '/'} className={'col-plate' + (compact ? ' compact' : '')} on={onOpen} style={col.accent ? { '--accent': col.accent } : null}>
       {col.cover_image && <div className="col-plate-cover"><img src={col.cover_image} alt={col.title} /></div>}
       <div className="col-plate-body">
         <div className="col-plate-cadence">{col.cadence}{col.entry_count ? ` · ${col.entry_count} ${col.entry_count === 1 ? 'entry' : 'entries'}` : ''}</div>
@@ -76,7 +76,7 @@ function ColumnNameplate({ col, onOpen, compact }) {
         {col.subtitle && <div className="col-plate-sub">{col.subtitle}</div>}
         {col.byline_auto && <div className="col-plate-by">By {col.byline_auto}</div>}
       </div>
-    </div>
+    </Lnk>
   );
 }
 
@@ -92,7 +92,7 @@ function ColumnPage({ slug, setView, entryId, onOpenEntry, onCloseEntry, goBack 
     <div className="page" style={col.accent ? { '--accent': col.accent } : null}>
       <div className="col-navbar">
         <button className="art-back" onClick={goBack}>‹ Back</button>
-        <button className="art-back" onClick={() => setView('columns')}>All columns</button>
+        <Lnk to="/columns/" className="art-back" on={() => setView('columns')}>All columns</Lnk>
       </div>
       {entryId && !entry && <div className="empty"><div className="empty-title">That entry is no longer here.</div></div>}
       <div className="col-head">
@@ -112,16 +112,16 @@ function ColumnPage({ slug, setView, entryId, onOpenEntry, onCloseEntry, goBack 
       </div>
       {mode === 'cards'
         ? (col.entries && col.entries.length
-          ? <div className="cols-grid">{col.entries.map(e => <EntryCard key={e.id} entry={e} onOpen={() => onOpenEntry(e.id)} />)}</div>
+          ? <div className="cols-grid">{col.entries.map(e => <EntryCard key={e.id} entry={e} href={`/column/${enc(col.slug)}/${e.id}/`} onOpen={() => onOpenEntry(e.id)} />)}</div>
           : <div className="empty"><div className="empty-title">No entries yet.</div></div>)
-        : <ColumnCalendar columnId={col.id} entries={col.entries || []} onOpen={e => onOpenEntry(e && e.id)} />}
+        : <ColumnCalendar slug={col.slug} columnId={col.id} entries={col.entries || []} onOpen={e => onOpenEntry(e && e.id)} />}
     </div>
   );
 }
 
-function EntryCard({ entry, onOpen }) {
+function EntryCard({ entry, href, onOpen }) {
   return (
-    <div className="col-plate" onClick={onOpen}>
+    <Lnk block to={href} className="col-plate" on={onOpen}>
       {entry.cover_image && <div className="col-plate-cover"><img src={entry.cover_image} alt={entry.title} /></div>}
       <div className="col-plate-body">
         <div className="col-plate-cadence">{fmtEntryDate(entry.entry_date)}</div>
@@ -129,11 +129,11 @@ function EntryCard({ entry, onOpen }) {
         {entry.subtitle && <div className="col-plate-sub">{entry.subtitle}</div>}
         {(entry.tags || []).length > 0 && <div className="tags">{entry.tags.map(t => <span key={t} className="tag">{t}</span>)}</div>}
       </div>
-    </div>
+    </Lnk>
   );
 }
 
-function ColumnCalendar({ entries, onOpen }) {
+function ColumnCalendar({ entries, slug, onOpen }) {
   const [cursor, setCursor] = React.useState(() => { const d = entries[0] ? new Date(entries[0].entry_date + 'T12:00:00') : new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
   const byDate = {}; entries.forEach(e => { (byDate[e.entry_date] = byDate[e.entry_date] || []).push(e); });
   const first = new Date(cursor.y, cursor.m, 1); const start = first.getDay(); const days = new Date(cursor.y, cursor.m + 1, 0).getDate();
@@ -147,7 +147,7 @@ function ColumnCalendar({ entries, onOpen }) {
       <div className="col-cal-grid">
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => <div key={i} className="col-cal-dow">{d}</div>)}
         {cells.map((d, i) => <div key={i} className={'col-cal-cell' + (d && byDate[ymd(d)] ? ' has' : '')}>
-          {d && <><span className="col-cal-num">{d}</span>{(byDate[ymd(d)] || []).map(e => <div key={e.id} className="col-cal-ev" onClick={() => onOpen(e)} title={e.title}>{e.title}</div>)}</>}
+          {d && <><span className="col-cal-num">{d}</span>{(byDate[ymd(d)] || []).map(e => <Lnk block key={e.id} to={`/column/${enc(slug)}/${e.id}/`} className="col-cal-ev" on={() => onOpen(e)} title={e.title}>{e.title}</Lnk>)}</>}
         </div>)}
       </div>
     </div>
@@ -189,7 +189,7 @@ function ColumnsRail({ setView }) {
   if (!cols.length) return null;
   return (
     <div className="cols-rail">
-      <div className="cols-rail-head"><span className="cols-rail-lbl">Columns</span><button className="bs-divider-act" onClick={() => setView('columns')}>All columns ↗</button></div>
+      <div className="cols-rail-head"><span className="cols-rail-lbl">Columns</span><Lnk to="/columns/" className="bs-divider-act" on={() => setView('columns')}>All columns ↗</Lnk></div>
       <div className="cols-rail-grid">{cols.map(c => <ColumnNameplate key={c.id} col={c} compact onOpen={() => setView('col:' + c.slug)} />)}</div>
     </div>
   );

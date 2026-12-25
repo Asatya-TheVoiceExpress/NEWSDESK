@@ -16,21 +16,21 @@ function fetchJSON(path){
 }
 
 STORE.ready = Promise.all([
-  fetchJSON('./data/articles.json').then(function(d){ STORE.articles = d||[]; }),
-  fetchJSON('./data/categories.json').then(function(d){ STORE.categories = d||[]; }),
-  fetchJSON('./data/sections.json').then(function(d){ STORE.sections = d||[]; }),
-  fetchJSON('./data/tags.json').then(function(d){ STORE.tags = d||[]; }),
-  fetchJSON('./data/authors.json').then(function(d){ STORE.authors = d||[]; }),
-  fetchJSON('./data/series.json').then(function(d){ STORE.series = d||[]; }),
-  fetchJSON('./data/newsletters.json').then(function(d){ STORE.newsletters = d||{months:[],issues:[]}; }),
-  fetchJSON('./data/columns.json').then(function(d){ STORE.columns = d||[]; }),
-  fetchJSON('./data/pages.json').then(function(d){ STORE.pages = d||{}; }),
-  fetchJSON('./data/publications.json').then(function(d){ STORE.publications = d||[]; }),
-  fetchJSON('./data/link-previews.json').then(function(d){ STORE.linkPreviews = d||{}; }),
-  fetchJSON('./data/puzzles/crossword-words.json').then(function(d){ STORE.crosswords = d||{}; }),
-  fetchJSON('./data/config.json').then(function(d){ STORE.config = d||{api:''}; }),
-  fetchJSON('./data/letters.json').then(function(d){ STORE.letters = d||[]; }),  
-  fetchJSON('./data/reader_state.json').then(function(d){ STORE.readerState = d||{}; }),  
+  fetchJSON('/data/articles.json').then(function(d){ STORE.articles = d||[]; }),
+  fetchJSON('/data/categories.json').then(function(d){ STORE.categories = d||[]; }),
+  fetchJSON('/data/sections.json').then(function(d){ STORE.sections = d||[]; }),
+  fetchJSON('/data/tags.json').then(function(d){ STORE.tags = d||[]; }),
+  fetchJSON('/data/authors.json').then(function(d){ STORE.authors = d||[]; }),
+  fetchJSON('/data/series.json').then(function(d){ STORE.series = d||[]; }),
+  fetchJSON('/data/newsletters.json').then(function(d){ STORE.newsletters = d||{months:[],issues:[]}; }),
+  fetchJSON('/data/columns.json').then(function(d){ STORE.columns = d||[]; }),
+  fetchJSON('/data/pages.json').then(function(d){ STORE.pages = d||{}; }),
+  fetchJSON('/data/publications.json').then(function(d){ STORE.publications = d||[]; }),
+  fetchJSON('/data/link-previews.json').then(function(d){ STORE.linkPreviews = d||{}; }),
+  fetchJSON('/data/puzzles/crossword-words.json').then(function(d){ STORE.crosswords = d||{}; }),
+  fetchJSON('/data/config.json').then(function(d){ STORE.config = d||{api:''}; }),
+  fetchJSON('/data/letters.json').then(function(d){ STORE.letters = d||[]; }),  
+  fetchJSON('/data/reader_state.json').then(function(d){ STORE.readerState = d||{}; }),  
 ]);
 
 function jsonp(params){
@@ -55,16 +55,13 @@ function veSetUser(u){
   try{ u ? localStorage.setItem(VE_USER_KEY,u) : localStorage.removeItem(VE_USER_KEY); }catch(e){}
   window.dispatchEvent(new CustomEvent('ve-user-changed',{detail:u||''}));
 }
-function veAccount(mode, username){
-  return jsonp({action: mode==='up'?'signup':'login', username:username});
-}
 function veReaderState(username){
   var u = (username||veUser()||'').trim().toLowerCase();
   var s = u && STORE.readerState ? STORE.readerState[u] : null;
   return s || {comments:[], letters:[], ebooks:[]};
 }
 window.veUser = veUser; window.veSetUser = veSetUser;
-window.veAccount = veAccount; window.veReaderState = veReaderState;
+window.veReaderState = veReaderState;
 
 var LS_KEY = 've-puzzle-sessions';
 function lsSessions(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)||'{}'); }catch(e){ return {}; } }
@@ -134,7 +131,7 @@ function getArticle(id){
   var lite = findArticleLite(id);
   if(lite && typeof lite.content === 'string') return Promise.resolve(lite);  
   if(!_detail[id]){
-    _detail[id] = fetchJSON('./data/articles/' + encodeURIComponent(id) + '.json')
+    _detail[id] = fetchJSON('/data/articles/' + encodeURIComponent(id) + '.json')
       .then(function(full){
         if(!full) return lite;
         var i = STORE.articles.findIndex(function(a){ return String(a.id)===String(id); });
@@ -149,7 +146,7 @@ function getArticle(id){
 var _searchIdx = null;
 function ensureSearchIndex(){
   if(_searchIdx) return _searchIdx;
-  _searchIdx = fetchJSON('./data/search-index.json').then(function(d){ return d || {}; });
+  _searchIdx = fetchJSON('/data/search-index.json').then(function(d){ return d || {}; });
   return _searchIdx;
 }
 
@@ -429,41 +426,26 @@ API.upload = function(u,fd){ return Promise.resolve({error:'not available in the
 
   function renderPill(){
     var u = veUser();
-    if(!u){ pill.textContent = 'Sign in'; pill.title = 'Use your Voice Express handle'; return; }
+    if(!u){ pill.textContent = 'Sign in'; pill.title = 'Your Voice Express account'; return; }
     var n = countNews(veReaderState(u));
     pill.textContent = n ? (u + ' · ' + n) : u;
     pill.title = n ? (n + ' update(s) on your submissions') : 'Your submissions';
   }
 
+  // auth: email + password (ve_auth.js); same account as the Newsstand
   function renderSignedOut(){
     panel.textContent = '';
-    panel.appendChild(el('h3','ve-desk-h','Your Voice Express handle'));
+    panel.appendChild(el('h3','ve-desk-h','Your Voice Express account'));
     panel.appendChild(el('p','ve-desk-note',
-      'The same handle works on the Newsstand. No password — it just lets us '
-      + 'show you what happened to your comments, letters and ebook requests.'));
-    var input = el('input','ve-desk-input');
-    input.placeholder = 'handle'; input.setAttribute('aria-label','Your handle');
-    var msg = el('p','ve-desk-msg');
-    var rowb = el('div','ve-desk-row');
-
-    function go(mode){
-      var u = (input.value||'').trim();
-      if(!u){ msg.textContent = 'Enter a handle.'; return; }
-      msg.textContent = 'Checking…';
-      veAccount(mode, u).then(function(d){
-        if(d && d.ok){ veSetUser(d.username || u); return; }
-        var e = d && d.error;
-        msg.textContent = e==='taken' ? 'That handle is taken — try signing in.'
-                        : e==='nouser' ? "No such handle — try creating it."
-                        : 'Could not reach the service. Try again.';
-      }).catch(function(){ msg.textContent = 'Could not reach the service. Try again.'; });
-    }
-    var bIn = el('button','ve-desk-btn','Sign in');
-    var bUp = el('button','ve-desk-btn','Create');
-    bIn.onclick = function(){ go('in'); };
-    bUp.onclick = function(){ go('up'); };
-    rowb.appendChild(bIn); rowb.appendChild(bUp);
-    panel.appendChild(input); panel.appendChild(rowb); panel.appendChild(msg);
+      'The same account works on the Newsstand. It shows you what happened to '
+      + 'your comments, letters and ebook requests.'));
+    var box = el('div');
+    panel.appendChild(box);
+    if(!window.VEAuth){ box.appendChild(el('p','ve-desk-msg','Accounts are not available right now.')); return; }
+    VEAuth.form(box, {
+      cls: {input:'ve-desk-input', btn:'ve-desk-btn', msg:'ve-desk-msg', note:'ve-desk-note', link:'ve-desk-link', err:'err'},
+      onDone: function(m){ veSetUser(m.username); }
+    });
   }
 
   function section(title, items, render){
@@ -480,7 +462,7 @@ API.upload = function(u,fd){ return Promise.resolve({error:'not available in the
     var head = el('div','ve-desk-row');
     head.appendChild(el('h3','ve-desk-h', u));
     var out = el('button','ve-desk-btn','Sign out');
-    out.onclick = function(){ veSetUser(''); };
+    out.onclick = function(){ if(window.VEAuth) VEAuth.signOut().catch(function(){}); veSetUser(''); };
     head.appendChild(out);
     panel.appendChild(head);
 
@@ -547,6 +529,13 @@ API.upload = function(u,fd){ return Promise.resolve({error:'not available in the
   STORE.ready.then(function(){  
     document.body.appendChild(host);
     draw();
+    // auth: session decides who is signed in
+    if(window.VEAuth && VEAuth.init(STORE.config.api)){
+      VEAuth.me().then(function(m){
+        if(m){ if(m.username!==veUser()) veSetUser(m.username); }
+        else if(veUser()) veSetUser('');
+      }).catch(function(){});
+    }
   });
 })();
 

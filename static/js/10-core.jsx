@@ -3,10 +3,13 @@ const {useState,useEffect,useRef,useCallback,useMemo}=React;
 const VE=(typeof window!=='undefined'&&window.VE)||{};
 const VE_PRODUCT=VE.product||'full';
 const hasCap=k=>{const c=VE.caps;return !c||c[k]!==false;};
+// files: worker base or local
+const FILES=VE.files||'';
+const uploadUrl=f=>/^(https?:)?\//.test(f)?f:(FILES?FILES+'web/uploads/':'/static/uploads/')+f;
 const broadsheetLinks=(year,month)=>hasCap('server_render')
   ?{_pdf_url:`/api/newsletters/${year}/${month}/broadsheet?format=pdf`,
     _scroll_url:`/api/newsletters/${year}/${month}/broadsheet?format=scroll`}
-  :{_pdf_url:`static/media/broadsheet_${year}_${String(month).padStart(2,'0')}.pdf`,_scroll_url:null};
+  :{_pdf_url:`${FILES?FILES:'/static/'}media/broadsheet_${year}_${String(month).padStart(2,'0')}.pdf`,_scroll_url:null};
 
 const API={
   get:u=>fetch(u,{credentials:'include'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),
@@ -111,10 +114,31 @@ function BackToTop(){
   );
 }
 
+// real urls
+const enc=encodeURIComponent;
+function authorSlug(n){return String(n||'').normalize('NFKD').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');}
+function authorHref(a){return '/author/'+enc(authorSlug(a.name)||a.id)+'/';}
+function articleHref(a){return '/article/'+enc(a.slug||a.id)+'/';}
+function viewHref(v){return routeFor(v,null,null,'',null);}
+function tagHref(t){return '/search/?q='+enc(t);}
+function Lnk({to,on,block,className,children,...p}){
+  return <a href={to} className={`lnk${block?' lnk-b':''}${className?' '+className:''}`} onClick={e=>{
+    if(e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+    e.preventDefault(); e.stopPropagation(); if(on)on(e); else window.veGo(to);
+  }} {...p}>{children}</a>;
+}
+function shareLink(url,title,toast){
+  const full=new URL(url,location.origin).href;
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){navigator.share({title,url:full}).catch(()=>{});return;}
+  navigator.clipboard.writeText(full).then(()=>toast('Link copied')).catch(()=>toast(full));
+}
+
 const NAV_GROUPS_STATIC=[
   {id:'home',l:'Home'},
   {id:'columns',l:'Columns'},
   {id:'photo-stories',l:'Photo stories'},
+  {id:'poetry',l:'Poetry'},
+  {id:'press-releases',l:'Press releases'},
   {id:'discover',l:'Discover',items:[
     {id:'timeline',l:'Timeline'},{id:'map',l:'Map'},
     {id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},{id:'newsletter',l:'Newsletter'},
@@ -164,7 +188,7 @@ function NavGrouped({view,go,currentUser,sections}){
       </div>
     );
     if(!g.items)return(
-      <div key={g.id} className={`ng-btn${view===g.id?' active':''}`} onClick={()=>{go(g.id);setOpen(null);}}>{g.l}</div>
+      <Lnk key={g.id} to={viewHref(g.id)} className={`ng-btn${view===g.id?' active':''}`} on={()=>{go(g.id);setOpen(null);}}>{g.l}</Lnk>
     );
     const grpActive=g.items.some(i=>i.id===view);
     const isOpen=open===g.id;
@@ -178,14 +202,14 @@ function NavGrouped({view,go,currentUser,sections}){
         {isOpen&&(
           <div className="ng-drop" style={{right:isUser?0:'auto',left:isUser?'auto':0}}>
             {g.items.map(item=>(
-              <div key={item.id}
+              <Lnk key={item.id} to={viewHref(item.id)}
                 className={`ng-drop-item${view===item.id?' active':''}`}
-                onClick={()=>{
+                on={()=>{
                   if(item.action){item.action();setOpen(null);}
                   else{go(item.id);setOpen(null);}
                 }}>
                 {item.l}
-              </div>
+              </Lnk>
             ))}
           </div>
         )}
@@ -264,7 +288,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
     const items=[
       {id:'home',l:'Home'},
       ...safe(sections).map(s=>({id:s.slug,l:s.name})),
-      {id:'columns',l:'Columns'},{id:'photo-stories',l:'Photo stories'},{id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},
+      {id:'columns',l:'Columns'},{id:'photo-stories',l:'Photo stories'},{id:'press-releases',l:'Press releases'},{id:'library',l:'Newsstand'},{id:'puzzles',l:'Puzzles'},
       {id:'timeline',l:'Timeline'},{id:'map',l:'Map'},
       {id:'newsletter',l:'Newsletter'},{id:'letters',l:'Letters'},
       {id:'ebook',l:'Create Ebook'},
@@ -334,10 +358,10 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
       <header id="masthead">
         <div className="mh-top">
           <div className="mh-logo-side">
-            <img className="mh-logo-img" src="static/tve_logo.png" alt="TVE" onError={e=>e.target.style.display='none'}/>
+            <img className="mh-logo-img" src="/static/tve_logo.png" alt="TVE" onError={e=>e.target.style.display='none'}/>
           </div>
           <div className="mh-brand">
-            <h1 onClick={()=>setView('home')}>The Voice Express</h1>
+            <h1><Lnk to="/" on={()=>setView('home')}>The Voice Express</Lnk></h1>
             <div className="mh-tagline">The Truth Takes Time</div>
           </div>
           <div className="mh-date-side">
@@ -351,7 +375,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
             <span style={{color:'var(--g300)'}}>|</span>
             <span>Independent</span>
             <span style={{color:'var(--g300)'}}>|</span>
-            <button className="btn-s" style={{fontSize:'.56rem',padding:'.1rem .4rem'}} onClick={()=>setView('submissions')}>Submit a story</button>
+            <Lnk to="/submissions/" className="btn-s" style={{fontSize:'.56rem',padding:'.1rem .4rem'}} on={()=>setView('submissions')}>Submit a story</Lnk>
           </div>
           <div className="mh-toolbar-center">
             {showSearch
@@ -364,15 +388,15 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
               :<button className="btn-icon" style={{fontSize:'.75rem'}} aria-label="Search" title="Search (press /)" onClick={()=>{setShowSearch(true);setTimeout(()=>inputRef.current?.focus(),50);}}>⌕</button>}
           </div>
           <div className="mh-toolbar-right">
-            <button className="btn-icon" aria-label="Newsstand" title="Newsstand — published issues" onClick={()=>setView('library')}
+            <Lnk to={viewHref('library')} className="btn-icon" aria-label="Newsstand" title="Newsstand — published issues" on={()=>setView('library')}
               style={{fontSize:'.72rem',lineHeight:1,opacity:view==='library'?1:.6}}>
               <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="3.5" width="8.5" height="10" rx="1"/><path d="M10.5 5.5H14V13a1 1 0 0 1-1 1H4"/>
                 <line x1="4" y1="6.2" x2="8.5" y2="6.2"/><line x1="4" y1="8.5" x2="8.5" y2="8.5"/><line x1="4" y1="10.8" x2="7" y2="10.8"/>
               </svg>
-            </button>
+            </Lnk>
             <button className="btn-icon" aria-label={`Theme: ${theme}`} title={`Theme: ${theme}`} onClick={cycleTheme} style={{fontSize:'.72rem'}}>{themeIcons[theme]||'○'}</button>
-            <button className="btn-icon" aria-label="Create Ebook" title="Create Ebook" onClick={()=>setView('ebook')}
+            <Lnk to={viewHref('ebook')} className="btn-icon" aria-label="Create Ebook" title="Create Ebook" on={()=>setView('ebook')}
               style={{fontSize:'.78rem',lineHeight:1,opacity:view==='ebook'?1:.55}}>
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="1" width="9" height="12" rx="1"/>
@@ -380,7 +404,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
                 <line x1="5" y1="7" x2="9" y2="7"/>
                 <line x1="5" y1="9.5" x2="7.5" y2="9.5"/>
               </svg>
-            </button>
+            </Lnk>
             {currentUser
               ?<><span className="user-pill" onClick={()=>setView(currentUser.role==='reader'?'profile':'admin')} title={currentUser.role}>✦ {currentUser.username}</span>
                 <button className="btn-icon" aria-label="Sign out" title="Sign out" onClick={onLogout} style={{fontSize:'.68rem'}}>↩</button></>
@@ -392,7 +416,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
         </div>
         {navFits
           ?<nav className="nav-bar" role="navigation">
-              {navItems.map(n=><div key={n.id} className={`nav-item${view===n.id?' active':''}`} onClick={()=>go(n.id)}>{n.l}</div>)}
+              {navItems.map(n=><Lnk key={n.id} to={viewHref(n.id)} className={`nav-item${view===n.id?' active':''}`} on={()=>go(n.id)}>{n.l}</Lnk>)}
             </nav>
           :<NavGrouped view={view} go={go} currentUser={currentUser} sections={sections}/>
         }
@@ -401,7 +425,7 @@ function Masthead({view,setView,search,setSearch,readMode,setReadMode,theme,cycl
         <div className="mob-overlay open" role="dialog" aria-modal="true">
           <button className="mob-close" onClick={()=>setMob(false)}>✕ Close</button>
           <div style={{fontFamily:'var(--fh)',fontSize:'2.4rem',fontWeight:900,textAlign:'center',marginBottom:'2rem',borderBottom:'var(--rule)',paddingBottom:'1.2rem',textTransform:'uppercase'}}>Voice Express</div>
-          {navItems.map(n=><div key={n.id} className="mob-nav-item" onClick={()=>go(n.id)}>{n.l}</div>)}
+          {navItems.map(n=><Lnk key={n.id} block to={viewHref(n.id)} className="mob-nav-item" on={()=>go(n.id)}>{n.l}</Lnk>)}
           <div style={{marginTop:'auto',paddingTop:'2rem',fontFamily:'var(--fm)',fontSize:'.58rem',color:'var(--g500)',letterSpacing:'.1em',textTransform:'uppercase'}}>Truth Takes Time</div>
         </div>
       )}

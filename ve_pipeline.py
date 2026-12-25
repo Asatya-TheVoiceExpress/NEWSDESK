@@ -13,6 +13,7 @@ PUBLISH_STEPS = [
     ('Prune reader ebooks',  've_prune.py',       ['--apply'],  False),
     ('Rebuild emag',         've-push.py',        [],           True),
     ('Rebuild newsstand',    'librarize.py',      [],           True),
+    ('Upload files',         've_b2.py',          [],           True),
 ]
 DRY_STEPS = [
     ('Preview prune',        've_prune.py',       [],            False),

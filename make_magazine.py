@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.request as _req
 from datetime import datetime, timezone
+from ve_library import by_prefix
 
 try:
     from bs4 import BeautifulSoup, Tag as _BSTag
@@ -2682,7 +2683,7 @@ def _pg_art_title(art, idx, accent):
     badge     = (f'<div class="art-title-badge">{sect_html}{cat_html}</div>'
                  if sect_html or cat_html else '')
     deck_html = (f'<div class="art-title-deck">{_h(deck)}</div>' if deck else '')
-    by_parts  = [f'By <strong>{_h(author)}</strong>' if author else '',
+    by_parts  = [f'{by_prefix(author)}<strong>{_h(author)}</strong>' if author else '',
                  _h(date) if date else '']
     by_str    = ' &mdash; '.join(p for p in by_parts if p)
     by_html   = (f'<div class="art-title-byline">{by_str}</div>' if by_str else '')
@@ -2731,7 +2732,7 @@ def _pg_art_bleed(art, idx, accent, img_b64):
     cat_html  = (f'<span class="art-bleed-cat-tag">{_h(cat)}</span>'
                  if cat and cat != sect else '')
     deck_html = (f'<div class="art-bleed-deck">{_h(deck)}</div>' if deck else '')
-    by_left   = (f'By <strong>{_h(author)}</strong>' if author else '') + \
+    by_left   = (f'{by_prefix(author)}<strong>{_h(author)}</strong>' if author else '') + \
                 (f' &bull; {_h(date)}' if date else '')
     by_right  = f'No.&nbsp;{num_str}'
 

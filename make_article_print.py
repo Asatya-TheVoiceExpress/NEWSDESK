@@ -2,6 +2,7 @@
 from __future__ import annotations
 import os, json, calendar
 from html import escape as _esc, unescape as _un
+from ve_library import by_prefix
 
 
 
@@ -77,7 +78,7 @@ def build_article_parts(article: dict, static_root: str = None, config: dict = N
 
     kickx = f'<div class="ap-kicker">{_esc(kicker)}</div>' if kicker else ''
     deckx = f'<p class="ap-deck">{_esc(deck)}</p>' if deck else ''
-    byx   = f'<div class="ap-byline">By {_esc(byline)}</div>' if byline else ''
+    byx   = f'<div class="ap-byline">{by_prefix(byline)}{_esc(byline)}</div>' if byline else ''
     notex = (f'<div class="ap-covernote">{_esc(enhancement["cover_note"])}</div>'
              if enhancement.get('cover_note') else '')
 

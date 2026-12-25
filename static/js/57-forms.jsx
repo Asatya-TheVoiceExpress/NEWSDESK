@@ -1,4 +1,4 @@
-// Photo stories, Letters, Poetry
+// Photo stories, Letters, Poetry, Press releases
 
 const formHash=s=>{let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
 // thumb url
@@ -176,8 +176,8 @@ function PhotoMuseum({stories,onOpen}){
       </div>
       <ol className="mu-legend">
         {plan.rooms.map(r=>(
-          <li key={r.a.id}><button onClick={()=>onOpen({a:r.a,s:r.s},null)}>
-            <span>{String(r.i+1).padStart(2,'0')}</span>{r.a.title}<em>{r.s.frames.length}</em></button></li>
+          <li key={r.a.id}><Lnk to={articleHref(r.a)} on={()=>onOpen({a:r.a,s:r.s},null)}>
+            <span>{String(r.i+1).padStart(2,'0')}</span>{r.a.title}<em>{r.s.frames.length}</em></Lnk></li>
         ))}
       </ol>
     </div>
@@ -267,7 +267,7 @@ function PhotoViewer({story,start,onClose,onArticle}){
           <button className={view==='carousel'?'on':''} onClick={()=>setView('carousel')}>Carousel</button>
           <button className={view==='story'?'on':''} onClick={()=>setView('story')}>Story</button>
         </div>
-        <button className="ps-vbtn" onClick={onArticle}>Article</button>
+        <Lnk to={articleHref(a)} className="ps-vbtn" on={onArticle}>Article</Lnk>
         <button className="ps-vbtn" onClick={onClose} aria-label="Close">×</button>
       </div>
 
@@ -640,12 +640,12 @@ function PoetryPage({setView,go}){
       {tab==='poems'&&(
         <div className="po-index">
           {poems.map(p=>(
-            <button key={p.a.id} className="po-card" onClick={()=>setReading({p})}>
+            <Lnk block key={p.a.id} to={articleHref(p.a)} className="po-card" on={()=>setReading({p})}>
               <span className="po-card-title">{p.a.title}</span>
               <span className="po-card-by">{p.a.author_name}</span>
               <span className="po-card-first">{(p.lines[0]||{}).t}</span>
               <span className="po-card-meta">{p.lines.length} lines · {p.stanzas.length} stanzas</span>
-            </button>
+            </Lnk>
           ))}
         </div>
       )}
@@ -704,7 +704,7 @@ function PoemReader({p,hl,onClose,onArticle}){
   return(
     <div className="po-reader" role="dialog" aria-modal="true" aria-label={p.a.title} ref={ref}>
       <div className="po-rbar">
-        <button className="ps-vbtn" onClick={onArticle}>Article</button>
+        <Lnk to={articleHref(p.a)} className="ps-vbtn" on={onArticle}>Article</Lnk>
         <button className="ps-vbtn" onClick={onClose} aria-label="Close">×</button>
       </div>
       <div className="po-sheet">
@@ -717,6 +717,102 @@ function PoemReader({p,hl,onClose,onArticle}){
         ))}
         {p.a.author_bio&&<div className="po-bio">{p.a.author_bio}</div>}
       </div>
+    </div>
+  );
+}
+
+/* ───────────────────────── Press releases ───────────────────────── */
+
+// cover note / statement / sign-off, split at hr
+function pressParts(html){
+  const root=parseHTML(html);
+  root.querySelectorAll('sup a').forEach(a=>a.replaceWith(...a.childNodes));
+  const groups=[[]];
+  Array.from(root.children).forEach(el=>{
+    if(el.matches('hr'))groups.push([]);
+    else if(el.textContent.trim()||el.querySelector('img'))groups[groups.length-1].push(el);
+  });
+  const g=groups.filter(x=>x.length);
+  const note=x=>x[0].getAttribute('data-text-role')==='note';
+  const intro=g.length>1&&note(g[0])?g.shift():[];
+  const outro=g.length>1&&g[g.length-1].every(e=>note([e]))?g.pop():[];
+  // phone links
+  outro.forEach(el=>{
+    const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT), nodes=[];
+    while(w.nextNode())if(!w.currentNode.parentElement.closest('a'))nodes.push(w.currentNode);
+    nodes.forEach(n=>{
+      const bits=n.data.split(/\b(\d{10})\b/); if(bits.length<2)return;
+      n.replaceWith(...bits.map((b,i)=>{
+        if(i%2===0)return document.createTextNode(b);
+        const a=document.createElement('a'); a.href='tel:+91'+b; a.textContent=b; return a;
+      }));
+    });
+  });
+  const out=x=>x.map(e=>e.outerHTML).join('');
+  const body=g.map(out);
+  return {intro:out(intro),body:body.join('<hr class="section-divider">'),outro:out(outro),
+    text:[intro,...g,outro].map(x=>x.map(e=>{
+      const c=e.cloneNode(true); c.querySelectorAll('br').forEach(b=>b.replaceWith('\n')); return c.textContent.trim();
+    }).join('\n\n')).filter(Boolean).join('\n\n')};
+}
+
+function PressRelease({r,open,onToggle,onArticle,toast}){
+  const {a,p,n}=r;
+  const copy=()=>navigator.clipboard.writeText(a.title.trim()+'\n\n'+p.text)
+    .then(()=>toast('Text copied')).catch(()=>toast('Could not copy','err'));
+  const slip=[['No.',String(n).padStart(3,'0')],['Date',fmtDate(a.published_at)],['Place',a.location_name],['Desk',a.section_name]].filter(x=>x[1]);
+  const bodyId='pr-body-'+a.id;
+  return(
+    <article className="pr-sheet" id={'pr-'+a.id}>
+      <dl className="pr-slip">{slip.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <h2 className="pr-title"><Lnk to={articleHref(a)} on={onArticle}>{a.title}</Lnk></h2>
+      {a.author_name&&<div className="pr-by">{byName(a.author_name)}</div>}
+      {p.intro&&<div className="pr-note" dangerouslySetInnerHTML={{__html:p.intro}}/>}
+      {a.featured_image&&<img className="pr-img" src={a.featured_image} alt="" loading="lazy"/>}
+      <div id={bodyId} className={`pr-body art-content${open?'':' folded'}`} inert={open?undefined:''} dangerouslySetInnerHTML={{__html:p.body}}/>
+      {open&&p.outro&&<div className="pr-sign" dangerouslySetInnerHTML={{__html:p.outro}}/>}
+      <div className="pr-acts">
+        <button className="btn-p" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>{open?'Fold':'Read in full'}</button>
+        <button className="btn-o" onClick={copy}>Copy text</button>
+        <button className="btn-o" onClick={()=>shareLink(articleHref(a),a.title,toast)}>Share</button>
+        <Lnk to={articleHref(a)} className="btn-o" on={onArticle}>Article page</Lnk>
+      </div>
+    </article>
+  );
+}
+
+function PressReleasesPage({setView,go,toast}){
+  const items=useFullArticles('category=press-releases');
+  const [open,setOpen]=useState({});
+  const rels=useMemo(()=>{
+    const s=[...safe(items)].sort((x,y)=>String(y.published_at).localeCompare(String(x.published_at)));
+    return s.map((a,i)=>({a,p:pressParts(a.content),n:s.length-i}));
+  },[items]);
+  if(!items)return <div className="loading">Loading press releases</div>;
+  const jump=id=>{const el=document.getElementById('pr-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});};
+  return(
+    <div className="pr-page">
+      <header className="form-head">
+        <h1 className="form-title">Press releases</h1>
+        <div className="form-meta">{rels.length} release{rels.length===1?'':'s'}</div>
+      </header>
+      {!rels.length&&<div className="empty"><div className="empty-title">No press releases yet</div></div>}
+      {rels.length>0&&(
+        <div className="pr-desk">
+          <nav className="pr-log" aria-label="Releases">
+            {rels.map(({a,n})=>(
+              <button key={a.id} onClick={()=>jump(a.id)}>
+                <span>{String(n).padStart(3,'0')} · {fmtDate(a.published_at)}</span>{a.title}
+              </button>
+            ))}
+          </nav>
+          <div className="pr-feed">
+            {rels.map(r=><PressRelease key={r.a.id} r={r} toast={toast} open={!!open[r.a.id]}
+              onToggle={()=>{if(open[r.a.id])jump(r.a.id);setOpen(o=>({...o,[r.a.id]:!o[r.a.id]}));}}
+              onArticle={()=>{go(r.a);setView('article');}}/>)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

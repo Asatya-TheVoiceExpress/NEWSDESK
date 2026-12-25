@@ -19,7 +19,7 @@ VoiceExpress/
   templates/index.html         page shell for the reader site
   static/
     css/, js/                  reader site styles and React (JSX) front end
-                               (js/57-forms.jsx: Photo stories, Letters, Poetry pages)
+                               (js/57-forms.jsx: Photo stories, Letters, Poetry, Press releases pages)
     media/                     built gazettes, broadsheets, booklets (PDF and HTML)
     publications/              imported PDFs and layout sidecars for the Newsstand
     uploads/                   article and column images
@@ -44,6 +44,7 @@ VoiceExpress/
   pdf_design_editor.py         saved layout enhancements for PDFs
 
   ve_pipeline.py               publish and upload chains (with --dry-run preview)
+  ve_nightly.sh                nightly publish popup, run by cron at 2am
   ve_neon_copy.py              one-time sqlite -> neon copy (schema + rows)
   ve_set_password.py           list staff, set a password
   worker/                      cloudflare worker: reader api (comments, likes, letters...) -> neon
@@ -65,6 +66,7 @@ VoiceExpress/
     tags.py                    tag helpers shared by all tools
     repo.py                    tag and column-entry writes shared by the tools
     desk_kit.py                shared desk shell: app links and ports, brand CSS, top bar, toast
+    seo.py                     page files, link previews, sitemap, rss (emag + newsstand)
     fonts.py                   bundled print fonts: replaces Google Fonts in every PDF/HTML artifact
 
   emag/                        magazine site (its own git repository, generated)

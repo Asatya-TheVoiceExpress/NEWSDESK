@@ -349,7 +349,8 @@ def migrate(db):
         library TEXT DEFAULT '[]',
         hearts INTEGER DEFAULT 0,
         created_at TEXT,
-        synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        auth_id TEXT UNIQUE
     )''')
     db.execute('''CREATE TABLE IF NOT EXISTS sheet_annotations (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

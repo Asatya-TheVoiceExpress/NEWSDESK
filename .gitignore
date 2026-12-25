@@ -38,3 +38,7 @@ logs/
 voice_express.db
 .env
 voice_express.sqlite-*.db
+
+# b2 sync
+.ve_b2_state.json
+static/_web/

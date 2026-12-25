@@ -565,10 +565,17 @@ def set_article_authors(db, aid, authors, fallback_author_id=None):
                    clean[0][0] if clean else None)
     db.execute('UPDATE articles SET author_id=? WHERE id=?', [primary, aid])
 
+def _credit_names(db, arts):
+    return _ve_library.credit_author_names(db, arts) if _ve_library else arts
+
+def _by(name):
+    return _ve_library.by_prefix(name) if _ve_library else 'By '
+
 def _article_print_dict(db, row):
     d = dict(row)
     d['authors'] = article_authors_list(db, d['id'])
     d['byline_auto'] = compose_byline(d['authors'])
+    _credit_names(db, [d])
     return d
 
 def article_to_dict(a, db):
@@ -577,6 +584,7 @@ def article_to_dict(a, db):
     d['tags'] = [dict(t) for t in tags]
     d['authors'] = article_authors_list(db, d['id'])
     d['byline_auto'] = compose_byline(d['authors'])
+    _credit_names(db, [d])
     sid = d.get('series_id')
     if sid:
         s = db.execute('SELECT id, title, slug FROM article_series WHERE id=?', [sid]).fetchone()
@@ -621,7 +629,7 @@ def articles_to_dicts(rows, db):
         sec = secs.get(d.get('section_id'))
         if sec and 'section_name' not in d:
             d['section_name'], d['section_slug'] = sec['name'], sec['slug']
-    return out
+    return _credit_names(db, out)
 
 def record_history(db, article_id, action, language=None):
     uid = session.get('user_id')
@@ -668,6 +676,15 @@ def index():
     product = os.environ.get('VE_PRODUCT', 'full')
     html = html.replace('<head>', f'<head><script>window.VE_PRODUCT="{product}";</script>', 1)
     return html, 200, {'Content-Type': 'text/html; charset=utf-8'}
+
+# page urls -> app shell
+@app.errorhandler(404)
+def page_or_404(e):
+    p = request.path
+    if request.method == 'GET' and '.' not in p.rsplit('/', 1)[-1] \
+            and not p.startswith(('/api/', '/static/', '/thumbs/')):
+        return index()
+    return e
 
 @app.route('/static/uploads/<path:filename>')
 def uploaded_file(filename):
@@ -786,7 +803,7 @@ def get_article(aid):
                 WHERE at2.tag_id IN ({ph}) AND a.id!=? AND a.status='published'
                 GROUP BY a.id, au.name ORDER BY COUNT(*) DESC, a.published_at DESC, a.id LIMIT 4''', tag_ids + [aid]).fetchall():
                 if r['id'] not in related: related[r['id']] = dict(r)
-        art['related'] = list(related.values())[:6]
+        art['related'] = _credit_names(db, list(related.values())[:6])
         try:
             art['history'] = [dict(r) for r in db.execute('''
                 SELECT ah.id,ah.action,ah.language,ah.edited_at,ah.display_name
@@ -798,9 +815,9 @@ def get_article(aid):
         except Exception:
             art['history'] = []
         if art.get('series_id'):
-            art['series_articles'] = [dict(r) for r in db.execute('''SELECT a.id,a.title,a.slug,a.series_order,a.published_at,au.name as author_name
+            art['series_articles'] = _credit_names(db, [dict(r) for r in db.execute('''SELECT a.id,a.title,a.slug,a.series_order,a.published_at,au.name as author_name
                 FROM articles a LEFT JOIN authors au ON a.author_id=au.id
-                WHERE a.series_id=? AND a.status='published' ORDER BY a.series_order,a.published_at''', [art['series_id']]).fetchall()]
+                WHERE a.series_id=? AND a.status='published' ORDER BY a.series_order,a.published_at''', [art['series_id']]).fetchall()])
         else:
             art['series_articles'] = []
         return jsonify(art)
@@ -1661,7 +1678,7 @@ def _generate_newsletter(db, year, month, persist=True):
         WHERE e.status='published' AND substr(e.entry_date,1,7)=?
         ORDER BY e.entry_date DESC''', [ym]).fetchall()
     month_name = calendar.month_name[month]
-    content = {'articles': [dict(a) for a in articles],
+    content = {'articles': _credit_names(db, [dict(a) for a in articles]),
         'columns': [dict(x) for x in col_entries],
         'month': month_name, 'year': year,
         'stamp': _newsletter_stamp(db, ym),
@@ -3970,7 +3987,7 @@ def build_epub(articles, title, creator, description, language='en', annotations
                 '<h1 class="ch-cover-title">' + _h.escape(at) + '</h1>' +
                 ('<p class="ch-cover-deck">' + _h.escape(aex) + '</p>' if aex else '') +
                 '<hr class="ch-cover-rule-bot"/>'
-                '<p class="ch-cover-byline">By <strong>' + _h.escape(aau) + '</strong>' +
+                '<p class="ch-cover-byline">' + _by(aau) + '<strong>' + _h.escape(aau) + '</strong>' +
                 (' &nbsp;&bull;&nbsp; ' + adt if adt else '') + '</p>'
                 '</div>'
             )
@@ -4004,7 +4021,7 @@ def build_epub(articles, title, creator, description, language='en', annotations
                 + ('<p class="ch-num">Chapter ' + str(i) + '</p>') +
                 ('<p class="ch-category">' + _h.escape(acat) + '</p>' if acat else '') +
                 '<h1 class="ch-title">' + _h.escape(at) + '</h1>'
-                '<p class="ch-byline">By ' + _h.escape(aau) + '</p>' +
+                '<p class="ch-byline">' + _by(aau) + _h.escape(aau) + '</p>' +
                 ('<p class="ch-meta-detail">' + adt + '</p>' if adt else '') +
                 '<hr class="ch-rule"/>' +
                 ('<p class="ch-excerpt">' + _h.escape(aex) + '</p>' if aex else '') +

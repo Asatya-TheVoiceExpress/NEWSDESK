@@ -1024,7 +1024,7 @@ function LibraryPage({toast, currentUser, setView}){
   const nlCards=newsletters.map(n=>{
     const ym=`${n.year}-${String(n.month).padStart(2,'0')}`;
     const fi=n.cover_image;
-    const coverUrl=fi?(fi.startsWith('/')?fi:'/static/uploads/'+fi):null;
+    const coverUrl=fi?uploadUrl(fi):null;
     return{
       id:`nl_${n.year}_${n.month}`,_year:n.year,_month:n.month,
       title:n.title,pub_type:'newsletter',
@@ -1240,7 +1240,7 @@ function PaymentModal({pub, amount, setAmount, onClose, toast, setView}){
   const isFree=amount===0;
 
   const handleDownload=()=>{
-    window.open(pub.download_url?pub.download_url.replace(/^\//,''):`/api/publications/${pub.id}/download`,'_blank');
+    window.open(pub.download_url?pub.download_url:`/api/publications/${pub.id}/download`,'_blank');
     toast(isFree
       ?'Downloading — if you enjoy the work, consider supporting us!'
       :`₹${amount} selected — thank you! Downloading now.`);
@@ -1390,16 +1390,16 @@ function StaticPage({slug,setView,extraActions}){
 function AboutPage({setView}){
   return <StaticPage slug="about" setView={setView} extraActions={sv=>(
     <>
-      <button className="btn-p" onClick={()=>sv('authors')}>Meet the Contributors →</button>
-      <button className="btn-o" onClick={()=>sv('letters')}>Write to the Editor →</button>
-      <button className="btn-o" onClick={()=>sv('submissions')}>Submissions →</button>
+      <Lnk to="/authors/" className="btn-p" on={()=>sv('authors')}>Meet the Contributors →</Lnk>
+      <Lnk to="/letters/" className="btn-o" on={()=>sv('letters')}>Write to the Editor →</Lnk>
+      <Lnk to="/submissions/" className="btn-o" on={()=>sv('submissions')}>Submissions →</Lnk>
     </>
   )}/>;
 }
 
 function SubmissionsPage({setView}){
   return <StaticPage slug="submissions" setView={setView} extraActions={sv=>(
-    <button className="btn-o" onClick={()=>sv('about')}>← About Us</button>
+    <Lnk to="/about/" className="btn-o" on={()=>sv('about')}>← About Us</Lnk>
   )}/>;
 }
 

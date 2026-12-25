@@ -4,7 +4,9 @@ import os, re, sys, json, sqlite3, datetime, shutil
 import pub_icons
 import ve_library
 import ve.db as _ve_db
+import ve.files as _files
 import ve.paths as _ve_paths
+import ve.seo as _seo
 import ve.tags as _ve_tags
 
 BASE     = os.path.dirname(os.path.abspath(__file__))
@@ -16,13 +18,25 @@ NOJEKYLL_PATH = os.path.join(OUT_DIR, ".nojekyll")
 SW_PATH  = os.path.join(OUT_DIR, "sw.js")
 WEB_UP   = "static"
 _COPY_QUEUE = []
+FILES    = _files.base()
+B2_DIRS  = ("uploads", "media", "publications")
+
+
+def _link(webbase, fn, path):
+    """worker url, or queue a site copy."""
+    rel = webbase[len(WEB_UP) + 1:] if webbase.startswith(WEB_UP + "/") else webbase
+    if FILES and not _files.is_page(fn) and rel.split("/")[0] in B2_DIRS:
+        return _files.url(f"{rel}/{fn}", path)
+    _COPY_QUEUE.append((path, os.path.join(webbase, fn)))
+    return f"{webbase}/{fn}"
 
 DEFAULT_CONFIG = {
     "brand": "The Voice Express",
     "tagline": "Truth Takes Time",
     "logo": "logo.png",
     "currency": "INR",
-    "api": "https://ve-reader-api.zeffiroh.workers.dev/",
+    "api": "https://api.thevoiceexpress.in/",
+    "files": "",
     "pay": {
         "hearts": True,
         "message": True,
@@ -69,8 +83,8 @@ def _web_cover(path):
     if rel is None:
         log("WARNING: unrecognised cover path, not copied ->", path)
         return path
-    _COPY_QUEUE.append((os.path.join(_ve_paths.static_root(), rel), os.path.join(WEB_UP, rel)))
-    return f"{WEB_UP}/{rel}"
+    d, _, fn = rel.rpartition("/")
+    return _link(f"{WEB_UP}/{d}" if d else WEB_UP, fn, os.path.join(_ve_paths.static_root(), rel))
 
 
 def _gazette_extras(db, aid):
@@ -196,7 +210,7 @@ def _entry_for_row(db, row):
     entry_date = meta.get("date") or derived or created or mtime
     if contents and derived:
         entry_date = derived
-    e = {"file": fn, "url": f"{webbase}/{fn}", "ext": ext,
+    e = {"file": fn, "url": _link(webbase, fn, path), "ext": ext,
          "size": os.path.getsize(path),
          "date": str(entry_date)[:10],
          "tags": meta.get("tags") or [],
@@ -204,7 +218,6 @@ def _entry_for_row(db, row):
          "type": row["pub_type"] or "booklet",
          "title": row["title"] or _clean_title(fn),
          "cover": row["cover_image"]}
-    _COPY_QUEUE.append((path, os.path.join(webbase, fn)))
 
     try:
         rv = ve_library.reading_view_for(fn)
@@ -213,9 +226,8 @@ def _entry_for_row(db, row):
     if rv:
         r_fn, r_ext, r_path = rv
         e["read_file"] = r_fn
-        e["read_url"] = f"{webbase}/{r_fn}"
+        e["read_url"] = _link(webbase, r_fn, r_path)
         e["read_ext"] = r_ext
-        _COPY_QUEUE.append((r_path, os.path.join(webbase, r_fn)))
 
     if meta.get("section_name"):
         e["section_name"] = meta["section_name"]
@@ -396,10 +408,14 @@ def main():
     db = _connect()
     try:
         items = build_catalog(db)
+        slugs = {r['id']: r['slug'] for r in db.execute(
+            "SELECT id, slug FROM articles WHERE status='published'").fetchall() if r['slug']}
     finally:
         db.close()
     counts = write_catalog(items)
     n_copied = flush_copies()
+    shutil.copy2(os.path.join(BASE, "ve_auth.js"), os.path.join(OUT_DIR, "ve_auth.js"))
+    log('share pages ->', _seo.stand(OUT_DIR, items, slugs))
     dropped_snapshot = remove_stale_snapshot()
     if ensure_config():
         log("wrote starter config ->", CFG_PATH, "(paste your Ko-fi / PayPal / API links here)")

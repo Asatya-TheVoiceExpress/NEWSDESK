@@ -682,7 +682,7 @@ function Footer({setView}){
       <div className="footer-tagline">Truth Takes Time</div>
       <div className="footer-links">
         {[['home','Home'],['puzzles','Puzzles'],['timeline','Timeline'],['map','Map'],['newsletter','Newsletter'],['authors','Contributors'],...(hasCap('admin')?[['admin','Editorial Desk']]:[])].map(([id,l])=>(
-          <span key={id} className="footer-link" onClick={()=>setView(id)}>{l}</span>
+          <Lnk key={id} to={viewHref(id)} className="footer-link" on={()=>setView(id)}>{l}</Lnk>
         ))}
       </div>
       <div className="footer-copy">© {new Date().getFullYear()} Voice Express. Independent journalism.</div>
@@ -700,29 +700,37 @@ const ROUTE_VIEWS={
 const VIEW_BY_ROUTE=Object.fromEntries(Object.entries(ROUTE_VIEWS).map(([v,p])=>[p,v]));
 
 function routeFor(view,current,authorId,search,colEntryId){
-  if(view==='article'&&current)return '#/article/'+encodeURIComponent(current.slug||current.id);
-  if(view==='authors'&&authorId)return '#/author/'+encodeURIComponent(authorId);
-  if(view==='search'&&search)return '#/search?q='+encodeURIComponent(search);
-  if(Object.prototype.hasOwnProperty.call(ROUTE_VIEWS,view))return '#'+ROUTE_VIEWS[view];
-  if(view.indexOf('col:')===0){
-    const base='#/column/'+encodeURIComponent(view.slice(4));
-    return colEntryId?base+'/'+encodeURIComponent(colEntryId):base;
+  if(view==='article'&&current)return articleHref(current);
+  if(view==='authors'&&authorId)return '/author/'+enc(authorId)+'/';
+  if(view==='search'&&search)return tagHref(search);
+  if(view==='newsletter'&&window.__nlYm)return '/newsletter/'+window.__nlYm+'/';
+  if(view==='photo-essays')view='photo-stories';
+  if(Object.prototype.hasOwnProperty.call(ROUTE_VIEWS,view)){const p=ROUTE_VIEWS[view];return p==='/'?p:p+'/';}
+  if(view&&view.indexOf('col:')===0){
+    const base='/column/'+enc(view.slice(4))+'/';
+    return colEntryId?base+enc(colEntryId)+'/':base;
   }
-  return '#/'+encodeURIComponent(view);          
+  return '/'+enc(view)+'/';
 }
 
-function parseRoute(hash){
-  const raw=String(hash||'').replace(/^#/,'')||'/';
+// old slugs
+const MOVED={'औरत-क-हक-म':'aurat-ke-haq-mein','जवन-क-रग':'jeevan-ke-rang','बय-पड-बबल-क':'boya-ped-babool-ka',
+  'अधवशवस-और-अनय-बकवस':'andhvishwas-aur-anya-bakwas'};
+
+function parseRoute(){
+  // old #/ links
+  const raw=location.hash.indexOf('#/')===0?location.hash.slice(1):location.pathname+location.search;
   const [path,qs]=raw.split('?');
-  const seg=path.split('/').filter(Boolean).map(decodeURIComponent);
+  const seg=path.split('/').filter(Boolean).map(x=>{try{return decodeURIComponent(x);}catch{return x;}});
   const q=(()=>{try{return new URLSearchParams(qs||'').get('q')||'';}catch{return'';}})();
-  if(!seg.length)return {view:'home'};
-  if(seg[0]==='article')return {view:'article',articleSlug:seg[1]||''};
+  if(!seg.length||seg[0]==='index.html')return {view:'home'};
+  if(seg[0]==='article')return {view:'article',articleSlug:MOVED[seg[1]]||seg[1]||''};
   if(seg[0]==='author') return {view:'authors',authorId:seg[1]||''};
   if(seg[0]==='column') return {view:'col:'+(seg[1]||''),colEntryId:seg[2]||null};
+  if(seg[0]==='newsletter'){window.__nlYm=/^\d{4}-\d{2}$/.test(seg[1]||'')?seg[1]:null;return {view:'newsletter'};}
   const p='/'+seg.join('/');
   if(VIEW_BY_ROUTE[p])return {view:VIEW_BY_ROUTE[p],query:q};
-  return {view:seg[0]};                          
+  return {view:seg[0]};
 }
 
 function App(){
@@ -751,6 +759,26 @@ function App(){
   const cycleTheme=()=>setTheme(t=>t==='light'?'sepia':t==='sepia'?'dark':'light');
   const logout=async()=>{await API.post('/api/auth/logout',{}).catch(()=>{});setCurrentUser(null);showToast('Signed out.');};
 
+  const [finding,setFinding]=useState(()=>parseRoute().view==='article');
+  const applyRoute=r=>{
+    if(r.query){searchRef.current=r.query;setSearch(r.query);}
+    authorIdRef.current=r.authorId||null; setViewAuthorId(r.authorId||null);
+    colEntryRef.current=r.colEntryId||null; setColEntryId(r.colEntryId||null);
+    if(r.view==='article'&&r.articleSlug){
+      setFinding(true);
+      const show=hit=>{
+        if(hit){currentRef.current=hit;setCurrent(hit);setView('article');}
+        else setView('home');
+        setFinding(false);
+      };
+      API.get('/api/articles?status=published&limit=200').then(list=>
+        show(safe(list).find(a=>String(a.slug)===r.articleSlug||String(a.id)===r.articleSlug))).catch(()=>show(null));
+    } else {
+      setFinding(false); setCurrent(null);
+      if(VE_PRODUCT!=='library'||r.view!=='home')setView(r.view||'home');
+    }
+  };
+
   const poppingRef=useRef(false);
   const currentRef=useRef(null);
   const authorIdRef=useRef(null);
@@ -763,32 +791,31 @@ function App(){
   useEffect(()=>{colEntryRef.current=colEntryId;},[colEntryId]);
 
   useEffect(()=>{
-    const r=parseRoute(location.hash);
-    if(r.query)setSearch(r.query);
-    if(r.authorId){authorIdRef.current=r.authorId;setViewAuthorId(r.authorId);}
-    if(r.colEntryId){colEntryRef.current=r.colEntryId;setColEntryId(r.colEntryId);}
-    if(r.view==='article'&&r.articleSlug){
-      API.get('/api/articles').then(list=>{
-        const hit=safe(list).find(a=>String(a.slug)===r.articleSlug||String(a.id)===r.articleSlug);
-        if(hit){currentRef.current=hit;setCurrent(hit);setView('article');}
-        else setView('home');
-      }).catch(()=>setView('home'));
-    } else if(r.view&&r.view!=='home'){
-      setView(r.view);
-    }
+    const r=parseRoute();
+    applyRoute(r);
     history.replaceState({view:r.view||'home',current:null,authorId:r.authorId||null,
       colEntryId:r.colEntryId||null,scrollY:0},'',location.href);
   },[]);
 
   useEffect(()=>{
-    if(poppingRef.current)return;
+    if(poppingRef.current||finding)return;
     const want=routeFor(view,current,viewAuthorId,search,colEntryId);
-    if(location.hash!==want){
+    if(location.pathname+location.search!==want){
       const st=history.state||{};
       history.replaceState({...st,view,current:view==='article'?current:null,
         authorId:viewAuthorId||null,colEntryId:colEntryId||null},'',want);
     }
-  },[view,current,viewAuthorId,search,colEntryId]);
+  },[view,current,viewAuthorId,search,colEntryId,finding]);
+
+  useEffect(()=>{
+    if(finding)return;
+    const site='The Voice Express';
+    const nav=[...sections.map(s=>[s.slug,s.name]),...categories.map(c=>[c.slug,c.name])].find(x=>x[0]===view);
+    const words=view.replace(/^col:/,'').replace(/-/g,' ');
+    const name=view==='article'?(current&&current.title):view==='home'?'':view==='authors'&&viewAuthorId?String(viewAuthorId).replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase())
+      :view==='library'?'Newsstand':nav?nav[1]:words.charAt(0).toUpperCase()+words.slice(1);
+    document.title=name?`${name} — ${site}`:`${site} — Truth Takes Time`;
+  },[view,current,viewAuthorId,sections,categories,finding]);
 
   useEffect(()=>{
     const onScroll=()=>{
@@ -804,11 +831,12 @@ function App(){
 
   useEffect(()=>{
     const onPop=e=>{
-      const st=e.state||(()=>{
-        const r=parseRoute(location.hash);
-        return {view:r.view||'home',current:null,authorId:r.authorId||null,
-                colEntryId:r.colEntryId||null,scrollY:0};
-      })();
+      const st=e.state;
+      if(!st||!st.view||(st.view==='article'&&!st.current)){
+        navDepthRef.current=Math.max(0,navDepthRef.current-1);
+        setReadMode(false); applyRoute(parseRoute()); window.scrollTo(0,0);
+        return;
+      }
       poppingRef.current=true;
       navDepthRef.current=Math.max(0,navDepthRef.current-1);
       setCurrent(st.current||null);
@@ -831,8 +859,18 @@ function App(){
     return ()=>window.removeEventListener('popstate',onPop);
   },[]);
 
+  useEffect(()=>{
+    window.veGo=path=>{
+      history.pushState({pending:1},'',path);
+      navDepthRef.current+=1;
+      setReadMode(false); applyRoute(parseRoute()); window.scrollTo(0,0);
+    };
+  },[]);
+
   const navTo=useCallback((newView,extra={})=>{
-    const authorId=newView==='authors'?('authorId' in extra?extra.authorId:authorIdRef.current):null;
+    if(newView==='newsletter'&&!window.__nlGoto)window.__nlYm=null;
+    const authorId=newView==='authors'?(extra.authorId||null):null;
+    authorIdRef.current=authorId; setViewAuthorId(authorId);
     const colEntry=newView.indexOf('col:')===0&&('colEntryId' in extra)
       ?extra.colEntryId:null;
     colEntryRef.current=colEntry;
@@ -857,7 +895,7 @@ function App(){
     else{navTo('home');}
   },[navTo]);
 
-  const goToAuthor=useCallback(id=>{authorIdRef.current=id;setViewAuthorId(id);navTo('authors',{authorId:id});},[navTo]);
+  const goToAuthor=useCallback(a=>navTo('authors',{authorId:authorSlug(a.name)||a.id}),[navTo]);
 
   const go=useCallback(articleOrView=>{
     if(typeof articleOrView==='object'&&articleOrView!==null){
@@ -876,6 +914,7 @@ function App(){
   const catSlugs=useMemo(()=>new Set(categories.map(c=>c.slug)),[categories]);
 
   const renderPage=()=>{
+    if(finding)return <div className="loading">Loading article</div>;
     switch(view){
       case 'home':       return <HomePage {...props} sections={sections}/>;
       case 'article':    return current
@@ -886,7 +925,7 @@ function App(){
       case 'map':        return <MapPage {...props} currentUser={currentUser}/>;
       case 'library':    return <LibraryPage toast={showToast} currentUser={currentUser} setView={nav}/>;
       case 'newsletter': return <NewsletterPage {...props} currentUser={currentUser}/>;
-      case 'authors':    return <AuthorsPage {...props} initAuthorId={viewAuthorId} onAuthorShown={()=>setViewAuthorId(null)}/>;
+      case 'authors':    return <AuthorsPage {...props} initAuthorId={viewAuthorId}/>;
       case 'admin':      return hasCap('admin')?<AdminPanel setView={nav} go={obj=>{go(obj);nav('article');}} currentUser={currentUser}/>:<HomePage {...props} sections={sections}/>;
       case 'search':     return <SearchPage query={search} {...props}/>;
       case 'profile':    return hasCap('accounts')?<MyProfilePage currentUser={currentUser} toast={showToast} setView={nav}/>:<HomePage {...props} sections={sections}/>;
@@ -897,6 +936,7 @@ function App(){
       case 'photo-stories':
       case 'photo-essays': return <PhotoStoriesPage {...props}/>;
       case 'poetry':     return <PoetryPage {...props}/>;
+      case 'press-releases': return <PressReleasesPage {...props}/>;
       case 'columns':    return <ColumnsPage {...props}/>;
       default:
         if(view.indexOf('col:')===0)return <ColumnPage slug={view.slice(4)} setView={nav}
@@ -905,6 +945,7 @@ function App(){
           onCloseEntry={()=>navTo(view,{colEntryId:null})}/>;
         if(sectionSlugs.has(view))return <SectionPage section={view} sections={sections} {...props}/>;
         if(catSlugs.has(view))return <CatPage cat={view} {...props}/>;
+        if(sections.length&&categories.length)return <div className="page"><div className="empty"><div className="empty-title">Page not found</div><Lnk to="/" className="btn-o">Home</Lnk></div></div>;
         return <HomePage {...props} sections={sections}/>;
     }
   };
